@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Sistema de Patrimônio Planet Internet</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/app-layout.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/premium-screens.css') }}" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    {% include '_mobile_topbar.html' %}
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            {% set active_page = 'dashboard' %}
+{% include '_sidebar.html' %}
+
+            <!-- Main content -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content dashboard-shell">
+                <!-- Header -->
+                <div class="page-header d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center saas-card">
+                    <div>
+                        <h4 class="mb-0 fw-bold text-primary saas-page-title">
+                            <i class="bi bi-speedometer2 me-2"></i>Dashboard
+                        </h4>
+                        <small class="text-muted">Visão geral do sistema de patrimônio</small>
+                    </div>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <div class="d-flex align-items-center">
+                            <span class="me-3 text-muted">
+                                <i class="bi bi-person-circle me-1"></i> {{ user.username }}
+                            </span>
+                            <span class="badge bg-primary">{{ user.roles[0].name if user.roles else 'Usuário' }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Welcome Banner -->
+                <div class="welcome-banner">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h4 class="mb-1">Bem-vindo, {{ user.username }}!</h4>
+                            <p class="mb-0 opacity-75">Sistema de Gestão de Patrimônio - Planet Internet</p>
+                        </div>
+                        <i class="bi bi-box-seam fs-1 opacity-50"></i>
+                    </div>
+                </div>
+
+                <div class="skeleton-wrap metric-grid mb-4">
+                    <div class="skeleton" style="height: 132px;"></div>
+                    <div class="skeleton" style="height: 132px;"></div>
+                    <div class="skeleton" style="height: 132px;"></div>
+                    <div class="skeleton" style="height: 132px;"></div>
+                </div>
+
+                <!-- Stats Cards -->
+                <div class="metric-grid mb-4">
+                    <a class="card-link" href="{{ url_for('ativos') }}">
+                        <div class="metric-card">
+                            <div class="d-flex justify-content-between align-items-start gap-3">
+                                <div>
+                                    <div class="metric-title">Total de ativos</div>
+                                    <div class="metric-value">{{ total_ativos }}</div>
+                                    <span class="metric-trend up"><i class="bi bi-arrow-up-right"></i>Inventário</span>
+                                </div>
+                                <div class="metric-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-archive"></i></div>
+                            </div>
+                        </div>
+                    </a>
+                    <a class="card-link" href="{{ url_for('ativos', status='baixado') }}">
+                        <div class="metric-card">
+                            <div class="d-flex justify-content-between align-items-start gap-3">
+                                <div>
+                                    <div class="metric-title">Ativos baixados</div>
+                                    <div class="metric-value text-danger">{{ ativos_baixados }}</div>
+                                    <span class="metric-trend neutral"><i class="bi bi-dash-lg"></i>Controle</span>
+                                </div>
+                                <div class="metric-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-archive-fill"></i></div>
+                            </div>
+                        </div>
+                    </a>
+                    <a class="card-link" href="{{ url_for('ordens_servico', status='pendentes') }}">
+                        <div class="metric-card">
+                            <div class="d-flex justify-content-between align-items-start gap-3">
+                                <div>
+                                    <div class="metric-title">Em manutenção</div>
+                                    <div class="metric-value text-warning">{{ ativos_em_manutencao }}</div>
+                                    <span class="metric-trend {% if ativos_em_manutencao > 0 %}down{% else %}up{% endif %}"><i class="bi bi-activity"></i>SLA</span>
+                                </div>
+                                <div class="metric-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-tools"></i></div>
+                            </div>
+                        </div>
+                    </a>
+                    <a class="card-link" href="{{ url_for('transferencias') }}">
+                        <div class="metric-card">
+                            <div class="d-flex justify-content-between align-items-start gap-3">
+                                <div>
+                                    <div class="metric-title">Transferências pendentes</div>
+                                    <div class="metric-value text-info">{{ transferencias_pendentes }}</div>
+                                    <span class="metric-trend {% if transferencias_pendentes > 0 %}down{% else %}up{% endif %}"><i class="bi bi-arrow-left-right"></i>Fluxo</span>
+                                </div>
+                                <div class="metric-icon bg-info bg-opacity-10 text-info"><i class="bi bi-arrow-left-right"></i></div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+
+                <div class="row mb-4 g-3">
+                    <div class="col-12 col-sm-6 col-xl-2">
+                        <div class="card stat-card bg-white">
+                            <div class="card-body">
+                                <p class="text-muted mb-1 small">OS PENDENTES</p>
+                                <h3 class="mb-0 fw-bold text-danger">{{ os_pendentes }}</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-xl-2">
+                        <div class="card stat-card bg-white">
+                            <div class="card-body">
+                                <p class="text-muted mb-1 small">MTTR (HORAS)</p>
+                                <h3 class="mb-0 fw-bold text-primary">{{ mttr_horas }}</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-xl-4">
+                        <div class="card stat-card bg-white">
+                            <div class="card-body">
+                                <p class="text-muted mb-1 small">TAXA OS ATRASADAS</p>
+                                <h3 class="mb-0 fw-bold text-danger">{{ taxa_os_atrasadas }}%</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-xl-4">
+                        <div class="card stat-card bg-white">
+                            <div class="card-body">
+                                <p class="text-muted mb-1 small">PENDÊNCIAS CRÍTICAS</p>
+                                <h3 class="mb-0 fw-bold text-dark">{{ pendencias_criticas }}</h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card table-card mb-4 saas-card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-bell me-2"></i>Alertas Operacionais</span>
+                        <span class="badge bg-dark">{{ alertas_operacionais|length }}</span>
+                    </div>
+                    <div class="card-body">
+                        {% if alertas_operacionais %}
+                        <div class="mb-3">
+                            {% for alerta in alertas_operacionais %}
+                            <div class="alert alert-{{ alerta.tipo }} d-flex justify-content-between align-items-center py-2 mb-2">
+                                <div>
+                                    <strong>{{ alerta.titulo }}</strong><br>
+                                    <small>{{ alerta.descricao }}</small>
+                                </div>
+                                <a href="{{ alerta.url }}" class="btn btn-sm btn-outline-dark">Ver</a>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="alert-tile ok mb-3">
+                            <div><strong><i class="bi bi-check-circle me-1"></i>Operação estável</strong><br><small>Nenhum alerta crítico no momento.</small></div>
+                            <span class="soft-badge success">OK</span>
+                        </div>
+                        {% endif %}
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <h6 class="text-danger mb-2">
+                                    <i class="bi bi-flag-fill me-1"></i>OS urgentes pendentes ({{ os_urgentes_count }})
+                                </h6>
+                                {% if os_urgentes %}
+                                <ul class="list-group list-group-flush">
+                                    {% for os_item in os_urgentes %}
+                                    <li class="list-group-item px-0 py-2 d-flex justify-content-between">
+                                        <span>{{ os_item.numero_os }} - {{ os_item.ativo.nome if os_item.ativo else 'Ativo não identificado' }}</span>
+                                        <a href="{{ url_for('ordem_servico_detalhes', os_id=os_item.id) }}" class="btn btn-sm btn-outline-danger">Abrir</a>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% else %}
+                                <p class="text-muted small mb-0">Sem OS urgentes pendentes.</p>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <h6 class="text-warning mb-2">
+                                    <i class="bi bi-arrow-left-right me-1"></i>Transferências sem confirmação (>{{ transferencia_horas }}h): {{ transferencias_sem_confirmacao_count }}
+                                </h6>
+                                {% if transferencias_sem_confirmacao %}
+                                <ul class="list-group list-group-flush">
+                                    {% for t in transferencias_sem_confirmacao %}
+                                    <li class="list-group-item px-0 py-2 d-flex justify-content-between">
+                                        <span>{{ t.ativo.numero_patrimonio if t.ativo else '-' }} - {{ t.setor_destino.nome if t.setor_destino else '-' }}</span>
+                                        <a href="{{ url_for('transferencias') }}" class="btn btn-sm btn-outline-warning">Abrir</a>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% else %}
+                                <p class="text-muted small mb-0">Sem transferências pendentes de confirmação além do prazo.</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Row -->
+                <div class="row mb-4 g-3">
+                    <!-- Ativos por Status -->
+                    <div class="col-12 col-lg-4">
+                        <div class="card chart-card-premium">
+                            <div class="card-header">
+                                <i class="bi bi-pie-chart me-2"></i>Ativos por Status
+                            </div>
+                            <div class="card-body">
+                                <canvas id="statusChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Ativos por Setor -->
+                    <div class="col-12 col-lg-4">
+                        <div class="card chart-card-premium">
+                            <div class="card-header">
+                                <i class="bi bi-diagram-3 me-2"></i>Ativos por Setor
+                            </div>
+                            <div class="card-body">
+                                <canvas id="setorChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- OS por Prioridade -->
+                    <div class="col-12 col-lg-4">
+                        <div class="card chart-card-premium">
+                            <div class="card-header">
+                                <i class="bi bi-flag me-2"></i>OS por Prioridade
+                            </div>
+                            <div class="card-body">
+                                <canvas id="prioridadeChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {# Histórico recente ocultado por solicitação #}
+
+                <!-- Footer -->
+                <footer class="pt-4 my-md-5">
+                    <div class="row text-center text-muted">
+                        <div class="col-12">
+                            <small>Sistema de Patrimônio Planet Internet &copy; 2026</small>
+
+                        </div>
+                    </div>
+                </footer>
+            </main>
+        </div>
+    </div>
+    
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Chart.js Configuration -->
+    <script>
+        document.body.classList.add('page-loaded');
+
+        // Chart.js default configuration
+        Chart.defaults.font.family = "'Segoe UI', 'Helvetica', 'Arial', sans-serif";
+        Chart.defaults.color = '#667085';
+        Chart.defaults.plugins.tooltip.backgroundColor = '#101828';
+        Chart.defaults.plugins.tooltip.padding = 12;
+        Chart.defaults.plugins.tooltip.cornerRadius = 8;
+        Chart.defaults.plugins.tooltip.titleFont = { weight: '700' };
+        
+        // Ativos por Status Chart
+        const statusCtx = document.getElementById('statusChart').getContext('2d');
+        const statusData = {
+            labels: [{% for status, count in status_dict.items() %}'{{ status }}',{% endfor %}],
+            datasets: [{
+                data: [{% for status, count in status_dict.items() %}{{ count }},{% endfor %}],
+                backgroundColor: [
+                    '#00d9a5',  // Ativo - green
+                    '#ffc107',  // Em Reparo - yellow
+                    '#6c757d',  // Baixado - gray
+                    '#e94560'   // Transferido - red
+                ],
+                borderWidth: 0
+            }]
+        };
+        new Chart(statusCtx, {
+            type: 'doughnut',
+            data: statusData,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 15,
+                            usePointStyle: true,
+                            boxWidth: 8
+                        }
+                    }
+                },
+                cutout: '60%'
+            }
+        });
+
+        // Ativos por Setor Chart
+        const setorCtx = document.getElementById('setorChart').getContext('2d');
+        const setorData = {
+            labels: [{% for setor, count in setor_dict.items() %}'{{ setor }}',{% endfor %}],
+            datasets: [{
+                data: [{% for setor, count in setor_dict.items() %}{{ count }},{% endfor %}],
+                backgroundColor: [
+                    '#0f3460', '#16213e', '#e94560', '#00d9a5', 
+                    '#ffc107', '#17a2b8', '#6c757d', '#e83e8c'
+                ],
+                borderWidth: 0
+            }]
+        };
+        new Chart(setorCtx, {
+            type: 'doughnut',
+            data: setorData,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 15,
+                            usePointStyle: true,
+                            boxWidth: 8
+                        }
+                    }
+                },
+                cutout: '60%'
+            }
+        });
+
+        // OS por Prioridade Chart
+        const prioridadeCtx = document.getElementById('prioridadeChart').getContext('2d');
+        const prioridadeLabels = {
+            'baixa': 'Baixa',
+            'media': 'Média',
+            'alta': 'Alta',
+            'urgente': 'Urgente'
+        };
+        const prioridadeData = {
+            labels: [{% for prioridade, count in prioridade_dict.items() %}'{{ prioridadeLabels[prioridade] if prioridade in prioridadeLabels else prioridade }}',{% endfor %}],
+            datasets: [{
+                data: [{% for prioridade, count in prioridade_dict.items() %}{{ count }},{% endfor %}],
+                backgroundColor: [
+                    '#00d9a5',  // Baixa - green
+                    '#ffc107',  // Média - yellow
+                    '#e94560',  // Alta - red
+                    '#6c757d'   // Urgente - gray
+                ],
+                borderWidth: 0
+            }]
+        };
+        new Chart(prioridadeCtx, {
+            type: 'doughnut',
+            data: prioridadeData,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 15,
+                            usePointStyle: true,
+                            boxWidth: 8
+                        }
+                    }
+                },
+                cutout: '60%'
+            }
+        });
+    </script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const isMobile = window.innerWidth < 768;
+            const sidebar = document.getElementById('sidebarMenu');
+
+            if (sidebar) {
+                document.querySelectorAll('#sidebarMenu .nav-link').forEach(function (link) {
+                    link.addEventListener('click', function () {
+                        if (isMobile && sidebar.classList.contains('show') && window.bootstrap) {
+                            const collapse = window.bootstrap.Collapse.getOrCreateInstance(sidebar, { toggle: false });
+                            collapse.hide();
+                        }
+                    });
+                });
+            }
+
+            document.querySelectorAll('table').forEach(function (table) {
+                if (!table.parentElement || !table.parentElement.classList.contains('table-responsive')) {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'table-responsive';
+                    table.parentNode.insertBefore(wrapper, table);
+                    wrapper.appendChild(table);
+                }
+            });
+
+            if (isMobile) {
+                document.querySelectorAll('.modal-dialog').forEach(function (dialog) {
+                    dialog.classList.add('modal-fullscreen-sm-down');
+                });
+            }
+        });
+    </script></body>
+</html>
+
+
+
+
+

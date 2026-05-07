@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Usuários - Sistema de Patrimônio Planet Internet</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/app-layout.css') }}" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/users.css') }}" rel="stylesheet" />
+  </head>
+  <body class="users-page">
+    {% include '_mobile_topbar.html' %}
+    <div class="container-fluid">
+      <div class="row">
+        {% set active_page = 'usuarios' %}
+        {% include '_sidebar.html' %}
+
+        <main class="col-md-9 ms-sm-auto col-lg-10">
+          <section class="users-hero mb-4">
+            <div class="d-flex flex-column flex-xl-row justify-content-between gap-3 mb-4">
+              <div>
+                <h1 class="users-title">Usuários</h1>
+                <p class="users-subtitle">Gerencie perfis, permissões e status dos usuários do sistema.</p>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <span class="text-muted">
+                  <i class="bi bi-person-circle me-1"></i>{{ current_user.username }}
+                </span>
+                <button class="btn btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#criarUsuarioModal">
+                  <i class="bi bi-plus-lg me-2"></i>Novo Usuário
+                </button>
+              </div>
+            </div>
+
+            <div class="users-toolbar">
+              <div class="search-box">
+                <i class="bi bi-search"></i>
+                <input
+                  id="userSearch"
+                  type="search"
+                  class="form-control"
+                  placeholder="Buscar usuário"
+                  autocomplete="off"
+                />
+              </div>
+
+              <select id="roleFilter" class="form-select" aria-label="Filtrar por perfil">
+                <option value="">Todos os perfis</option>
+                {% for role in roles %}
+                <option value="{{ role.name|lower }}">{{ role.name }}</option>
+                {% endfor %}
+              </select>
+
+              <select id="statusFilter" class="form-select" aria-label="Filtrar por status">
+                <option value="">Todos os status</option>
+                <option value="ativo">Ativo</option>
+                <option value="inativo">Inativo</option>
+              </select>
+
+              <button id="clearFilters" class="btn btn-outline-secondary" type="button">
+                <i class="bi bi-x-circle me-2"></i>Limpar
+              </button>
+            </div>
+          </section>
+
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+              </div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
+
+          <section class="card users-card">
+            <div class="table-responsive">
+              <table class="table table-hover users-table" id="usersTable">
+                <thead>
+                  <tr>
+                    <th>Nome</th>
+                    <th>Email</th>
+                    <th>Perfil</th>
+                    <th>Permissões</th>
+                    <th>Status</th>
+                    <th>Criação</th>
+                    <th class="text-end">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for user in users %}
+                  {% set direct_count = user.direct_permissions|length %}
+                  <tr
+                    class="user-row"
+                    data-search="{{ user.username|lower }} {{ user.email|lower }}"
+                    data-status="{{ 'ativo' if user.ativo else 'inativo' }}"
+                    data-role="{% for role in user.roles %}{{ role.name|lower }} {% endfor %}"
+                  >
+                    <td>
+                      <div class="d-flex align-items-center gap-3">
+                        <div class="user-avatar">{{ user.username[:1]|upper }}</div>
+                        <div>
+                          <div class="user-name">{{ user.username }}</div>
+                          <div class="text-muted small">ID {{ user.id }}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span class="user-email">{{ user.email }}</span>
+                    </td>
+                    <td>
+                      {% if user.roles %}
+                        {% for role in user.roles %}
+                        {% set role_class = 'role-super-admin' if role.name == 'super_admin' else ('role-admin' if role.name == 'admin' else 'role-user') %}
+                        <span class="role-badge {{ role_class }}">{{ role.name }}</span>
+                        {% endfor %}
+                      {% else %}
+                        <span class="role-badge role-user">Sem perfil</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="permission-pill">
+                          <i class="bi bi-shield-check"></i>
+                          {{ direct_count }} {{ 'permissão' if direct_count == 1 else 'permissões' }}
+                        </span>
+                        <button
+                          class="btn btn-sm btn-outline-primary"
+                          data-bs-toggle="modal"
+                          data-bs-target="#permissoesUsuarioModal{{ user.id }}"
+                        >
+                          Ver
+                        </button>
+                      </div>
+                    </td>
+                    <td>
+                      {% if user.ativo %}
+                      <span class="status-badge status-active"><span class="status-dot"></span>Ativo</span>
+                      {% else %}
+                      <span class="status-badge status-inactive"><span class="status-dot"></span>Inativo</span>
+                      {% endif %}
+                    </td>
+                    <td class="text-muted">{{ user.created_at.strftime('%d/%m/%Y') }}</td>
+                    <td>
+                      <div class="action-group">
+                        <button
+                          class="icon-action edit"
+                          data-bs-toggle="modal"
+                          data-bs-target="#editarUsuarioModal{{ user.id }}"
+                          title="Editar usuário"
+                          aria-label="Editar usuário {{ user.username }}"
+                        >
+                          <i class="bi bi-pencil"></i>
+                        </button>
+                        <form method="POST" action="{{ url_for('excluir_usuario', user_id=user.id) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                          <button
+                            type="submit"
+                            class="icon-action danger"
+                            title="Excluir usuário"
+                            aria-label="Excluir usuário {{ user.username }}"
+                            onclick="return confirm('Tem certeza que deseja excluir este usuário?')"
+                          >
+                            <i class="bi bi-trash"></i>
+                          </button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+
+                  <div class="modal fade" id="permissoesUsuarioModal{{ user.id }}" tabindex="-1">
+                    <div class="modal-dialog modal-dialog-centered modal-lg">
+                      <div class="modal-content">
+                        <div class="modal-header">
+                          <div>
+                            <h5 class="modal-title">Permissões de {{ user.username }}</h5>
+                            <small class="text-muted">{{ direct_count }} permissões diretas configuradas</small>
+                          </div>
+                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                        </div>
+                        <div class="modal-body">
+                          {% if user.direct_permissions %}
+                          <div class="permissions-list">
+                            {% for perm in user.direct_permissions %}
+                            <span class="badge text-bg-light border">
+                              <i class="bi bi-check2-circle text-success me-1"></i>{{ perm.name }}
+                            </span>
+                            {% endfor %}
+                          </div>
+                          {% else %}
+                          <div class="text-center text-muted py-4">
+                            <i class="bi bi-shield mb-2 fs-2 d-block"></i>
+                            Este usuário não possui permissões diretas.
+                          </div>
+                          {% endif %}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="modal fade" id="editarUsuarioModal{{ user.id }}" tabindex="-1">
+                    <div class="modal-dialog modal-dialog-centered modal-lg">
+                      <div class="modal-content">
+                        <div class="modal-header">
+                          <h5 class="modal-title">Editar Usuário</h5>
+                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                        </div>
+                        <form method="POST" action="{{ url_for('editar_usuario', user_id=user.id) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                          <div class="modal-body">
+                            <div class="row g-4">
+                              <div class="col-md-6">
+                                <div class="mb-3">
+                                  <label class="form-label">Usuário</label>
+                                  <input type="text" class="form-control" name="username" value="{{ user.username }}" required />
+                                </div>
+                                <div class="mb-3">
+                                  <label class="form-label">Email</label>
+                                  <input type="email" class="form-control" name="email" value="{{ user.email }}" required />
+                                </div>
+                                <div class="mb-3">
+                                  <label class="form-label">Nova Senha</label>
+                                  <div class="input-group">
+                                    <input type="password" class="form-control" name="password" id="edit-password-{{ user.id }}" placeholder="Deixe em branco para manter" />
+                                    <button class="btn btn-outline-secondary toggle-password" type="button" data-target="edit-password-{{ user.id }}" aria-label="Mostrar senha" aria-pressed="false">
+                                      <i class="bi bi-eye"></i>
+                                    </button>
+                                  </div>
+                                </div>
+                                <div class="mb-3">
+                                  <label class="form-label">Perfil</label>
+                                  <select class="form-select" name="role_id" required>
+                                    {% for role in roles %}
+                                    <option value="{{ role.id }}" {% if role in user.roles %}selected{% endif %}>{{ role.name }}</option>
+                                    {% endfor %}
+                                  </select>
+                                </div>
+                                <div class="mb-3">
+                                  <label class="form-label">Escopo de Visualização de Ativos</label>
+                                  <select class="form-select" name="escopo_ativos">
+                                    <option value="setor_responsavel" {% if not user.has_permission('visualizar_todos_ativos') %}selected{% endif %}>Somente setores em que é responsável</option>
+                                    <option value="todos" {% if user.has_permission('visualizar_todos_ativos') %}selected{% endif %}>Todos os ativos</option>
+                                  </select>
+                                </div>
+                              </div>
+                              <div class="col-md-6">
+                                <label class="form-label">
+                                  <i class="bi bi-shield-check me-1"></i>Permissões Individuais
+                                  <small class="text-muted d-block">Estas permissões sobrescrevem as do perfil.</small>
+                                </label>
+                                <div class="border rounded p-3 overflow-auto" style="max-height: 330px;">
+                                  {% for perm in permissoes %}
+                                  <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="permissoes" value="{{ perm.name }}" id="perm_edit_{{ user.id }}_{{ perm.id }}" {% if user.has_direct_permission(perm.name) %}checked{% endif %} />
+                                    <label class="form-check-label" for="perm_edit_{{ user.id }}_{{ perm.id }}">
+                                      {{ perm.name }}
+                                      <small class="text-muted d-block">{{ perm.description or '' }}</small>
+                                    </label>
+                                  </div>
+                                  {% endfor %}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">Salvar alterações</button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                  </div>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            <div id="emptyState" class="empty-state">
+              <i class="bi bi-search fs-2 d-block mb-2"></i>
+              Nenhum usuário encontrado com os filtros atuais.
+            </div>
+          </section>
+
+          <footer class="pt-4 my-md-5 pt-md-5">
+            <div class="row text-center text-muted">
+              <div class="col-12">
+                <small>Sistema de Patrimônio Planet Internet &copy; 2026</small>
+              </div>
+            </div>
+          </footer>
+        </main>
+      </div>
+    </div>
+
+    <div class="modal fade" id="criarUsuarioModal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Novo Usuário</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+          </div>
+          <form method="POST" action="{{ url_for('criar_usuario') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <div class="modal-body">
+              <div class="row g-4">
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label">Usuário</label>
+                    <input type="text" class="form-control" name="username" required />
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <input type="email" class="form-control" name="email" required />
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Senha</label>
+                    <div class="input-group">
+                      <input type="password" class="form-control" name="password" id="create-password" required />
+                      <button class="btn btn-outline-secondary toggle-password" type="button" data-target="create-password" aria-label="Mostrar senha" aria-pressed="false">
+                        <i class="bi bi-eye"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Perfil</label>
+                    <select class="form-select" name="role_id" required>
+                      {% for role in roles %}
+                      <option value="{{ role.id }}">{{ role.name }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Escopo de Visualização de Ativos</label>
+                    <select class="form-select" name="escopo_ativos">
+                      <option value="setor_responsavel" selected>Somente setores em que é responsável</option>
+                      <option value="todos">Todos os ativos</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">
+                    <i class="bi bi-shield-check me-1"></i>Permissões Individuais
+                    <small class="text-muted d-block">Use apenas exceções ao perfil escolhido.</small>
+                  </label>
+                  <div class="border rounded p-3 overflow-auto" style="max-height: 330px;">
+                    {% for perm in permissoes %}
+                    <div class="form-check mb-2">
+                      <input class="form-check-input" type="checkbox" name="permissoes" value="{{ perm.name }}" id="perm_create_{{ perm.id }}" />
+                      <label class="form-check-label" for="perm_create_{{ perm.id }}">
+                        {{ perm.name }}
+                        <small class="text-muted d-block">{{ perm.description or '' }}</small>
+                      </label>
+                    </div>
+                    {% endfor %}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+              <button type="submit" class="btn btn-primary">Criar usuário</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        const isMobile = window.innerWidth < 768;
+        const sidebar = document.getElementById('sidebarMenu');
+        const searchInput = document.getElementById('userSearch');
+        const roleFilter = document.getElementById('roleFilter');
+        const statusFilter = document.getElementById('statusFilter');
+        const clearFilters = document.getElementById('clearFilters');
+        const rows = Array.from(document.querySelectorAll('.user-row'));
+        const emptyState = document.getElementById('emptyState');
+
+        if (sidebar) {
+          document.querySelectorAll('#sidebarMenu .nav-link').forEach(function (link) {
+            link.addEventListener('click', function () {
+              if (isMobile && sidebar.classList.contains('show') && window.bootstrap) {
+                window.bootstrap.Collapse.getOrCreateInstance(sidebar, { toggle: false }).hide();
+              }
+            });
+          });
+        }
+
+        function normalize(value) {
+          return (value || '').toString().trim().toLowerCase();
+        }
+
+        function applyFilters() {
+          const search = normalize(searchInput.value);
+          const role = normalize(roleFilter.value);
+          const status = normalize(statusFilter.value);
+          let visible = 0;
+
+          rows.forEach(function (row) {
+            const matchesSearch = !search || row.dataset.search.includes(search);
+            const matchesRole = !role || row.dataset.role.includes(role);
+            const matchesStatus = !status || row.dataset.status === status;
+            const show = matchesSearch && matchesRole && matchesStatus;
+            row.classList.toggle('d-none', !show);
+            if (show) visible += 1;
+          });
+
+          emptyState.style.display = visible ? 'none' : 'block';
+        }
+
+        [searchInput, roleFilter, statusFilter].forEach(function (control) {
+          control.addEventListener('input', applyFilters);
+          control.addEventListener('change', applyFilters);
+        });
+
+        clearFilters.addEventListener('click', function () {
+          searchInput.value = '';
+          roleFilter.value = '';
+          statusFilter.value = '';
+          applyFilters();
+        });
+
+        document.querySelectorAll('[title]').forEach(function (el) {
+          new bootstrap.Tooltip(el);
+        });
+
+        document.querySelectorAll('.toggle-password').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const input = document.getElementById(btn.dataset.target);
+            if (!input) return;
+            const showing = input.type === 'text';
+            input.type = showing ? 'password' : 'text';
+            btn.setAttribute('aria-pressed', String(!showing));
+            btn.setAttribute('aria-label', showing ? 'Mostrar senha' : 'Ocultar senha');
+            const icon = btn.querySelector('i');
+            if (icon) icon.className = showing ? 'bi bi-eye' : 'bi bi-eye-slash';
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

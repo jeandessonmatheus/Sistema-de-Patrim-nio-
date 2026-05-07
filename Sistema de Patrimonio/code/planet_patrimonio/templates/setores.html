@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciar Setores - Sistema de Patrimônio Planet Internet</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body>
+    {% include '_mobile_topbar.html' %}
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            {% set active_page = 'setores' %}
+{% include '_sidebar.html' %}
+
+            <!-- Main content -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+                <!-- Header -->
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2">Gerenciar Setores</h1>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <div class="btn-group me-2">
+                            <span class="navbar-text">
+                                <i class="bi bi-person-circle"></i> {{ current_user.username }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mensagens Flash -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <!-- Botão para criar novo setor -->
+                <div class="mb-3">
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#criarSetorModal">
+                        <i class="bi bi-plus-circle"></i> Novo Setor
+                    </button>
+                </div>
+
+                <!-- Tabela de setores -->
+                <div class="card">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nome</th>
+                                        <th>Descrição</th>
+                                        <th>Responsáveis</th>
+                                        <th>Data de Criação</th>
+                                        <th>Última Atualização</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for setor in setores %}
+                                    <tr>
+                                        <td>{{ setor.id }}</td>
+                                        <td><strong>{{ setor.nome }}</strong></td>
+                                        <td>{{ setor.descricao or '—' }}</td>
+                                        <td>{{ setor.responsaveis_nomes | join(', ') if setor.responsaveis_nomes else '—' }}</td>
+                                        <td>{{ setor.created_at.strftime('%d/%m/%Y') }}</td>
+                                        <td>{{ setor.updated_at.strftime('%d/%m/%Y') }}</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editarSetorModal{{ setor.id }}">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                            <form method="POST" action="{{ url_for('excluir_setor', setor_id=setor.id) }}" style="display: inline;">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                                <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Tem certeza que deseja excluir este setor?')">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    
+                                    <!-- Modal de editar setor -->
+                                    <div class="modal fade" id="editarSetorModal{{ setor.id }}" tabindex="-1">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Editar Setor</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <form method="POST" action="{{ url_for('editar_setor', setor_id=setor.id) }}">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                                    <div class="modal-body">
+                                                        <div class="mb-3">
+                                                            <label for="nome" class="form-label">Nome</label>
+                                                            <input type="text" class="form-control" name="nome" value="{{ setor.nome }}" required>
+                                                        </div>
+                                                        <div class="mb-3">
+                                                            <label for="descricao" class="form-label">Descrição</label>
+                                                            <textarea class="form-control" name="descricao" rows="3">{{ setor.descricao or '' }}</textarea>
+                                                        </div>
+                                                        <div class="mb-3">
+                                                            <label class="form-label">Responsáveis do setor</label>
+                                                            <div class="border rounded p-2" style="max-height: 220px; overflow-y: auto;">
+                                                                {% for usuario in usuarios %}
+                                                                <div class="form-check">
+                                                                    <input
+                                                                        class="form-check-input"
+                                                                        type="checkbox"
+                                                                        name="responsavel_ids"
+                                                                        value="{{ usuario.id }}"
+                                                                        id="edit-setor-{{ setor.id }}-resp-{{ usuario.id }}"
+                                                                        {% if usuario.id in setor.responsavel_ids %}checked{% endif %}
+                                                                    >
+                                                                    <label class="form-check-label" for="edit-setor-{{ setor.id }}-resp-{{ usuario.id }}">
+                                                                        {{ usuario.username }}
+                                                                    </label>
+                                                                </div>
+                                                                {% endfor %}
+                                                            </div>
+                                                            <small class="text-muted">Marque um ou mais responsáveis.</small>
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                        <button type="submit" class="btn btn-primary">Salvar</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="7" class="text-center text-muted">Nenhum setor cadastrado.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <footer class="pt-4 my-md-5 pt-md-5 border-top">
+                    <div class="row text-center text-muted">
+                        <div class="col-12">
+                            <small>Sistema de Patrimônio Planet Internet &copy; 2026</small>
+
+                        </div>
+                    </div>
+                </footer>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modal de criar setor -->
+    <div class="modal fade" id="criarSetorModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Criar Novo Setor</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="POST" action="{{ url_for('criar_setor') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="nome" class="form-label">Nome</label>
+                            <input type="text" class="form-control" name="nome" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="descricao" class="form-label">Descrição</label>
+                            <textarea class="form-control" name="descricao" rows="3"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Responsáveis do setor</label>
+                            <div class="border rounded p-2" style="max-height: 220px; overflow-y: auto;">
+                                {% for usuario in usuarios %}
+                                <div class="form-check">
+                                    <input
+                                        class="form-check-input"
+                                        type="checkbox"
+                                        name="responsavel_ids"
+                                        value="{{ usuario.id }}"
+                                        id="create-setor-resp-{{ usuario.id }}"
+                                    >
+                                    <label class="form-check-label" for="create-setor-resp-{{ usuario.id }}">
+                                        {{ usuario.username }}
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <small class="text-muted">Marque um ou mais responsáveis.</small>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Criar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const isMobile = window.innerWidth < 768;
+            const sidebar = document.getElementById('sidebarMenu');
+
+            if (sidebar) {
+                document.querySelectorAll('#sidebarMenu .nav-link').forEach(function (link) {
+                    link.addEventListener('click', function () {
+                        if (isMobile && sidebar.classList.contains('show') && window.bootstrap) {
+                            const collapse = window.bootstrap.Collapse.getOrCreateInstance(sidebar, { toggle: false });
+                            collapse.hide();
+                        }
+                    });
+                });
+            }
+
+            document.querySelectorAll('table').forEach(function (table) {
+                if (!table.parentElement || !table.parentElement.classList.contains('table-responsive')) {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'table-responsive';
+                    table.parentNode.insertBefore(wrapper, table);
+                    wrapper.appendChild(table);
+                }
+            });
+
+            if (isMobile) {
+                document.querySelectorAll('.modal-dialog').forEach(function (dialog) {
+                    dialog.classList.add('modal-fullscreen-sm-down');
+                });
+            }
+        });
+    </script></body>
+</html>
+
+
+
+
+
+

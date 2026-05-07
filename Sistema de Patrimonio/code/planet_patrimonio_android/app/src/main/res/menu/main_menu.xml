@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_home"
+        android:title="@string/menu_home"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_refresh"
+        android:title="@string/menu_refresh"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_alertas"
+        android:title="@string/menu_alertas"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_open_browser"
+        android:title="@string/menu_open_browser"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_ativos"
+        android:title="@string/menu_ativos"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_ordens_servico"
+        android:title="@string/menu_ordens_servico"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_inventario_offline"
+        android:title="@string/menu_inventario_offline"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_setores"
+        android:title="@string/menu_setores"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_usuarios"
+        android:title="@string/menu_usuarios"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_logout"
+        android:title="@string/menu_logout"
+        app:showAsAction="never" />
+</menu>

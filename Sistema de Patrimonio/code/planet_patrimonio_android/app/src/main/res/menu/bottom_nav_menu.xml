@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_home"
+        android:icon="@android:drawable/ic_menu_compass"
+        android:title="@string/menu_home" />
+    <item
+        android:id="@+id/nav_ativos"
+        android:icon="@android:drawable/ic_menu_gallery"
+        android:title="@string/menu_ativos" />
+    <item
+        android:id="@+id/nav_ordens"
+        android:icon="@android:drawable/ic_menu_agenda"
+        android:title="@string/menu_ordens_servico" />
+    <item
+        android:id="@+id/nav_alertas"
+        android:icon="@android:drawable/ic_dialog_alert"
+        android:title="@string/menu_alertas" />
+    <item
+        android:id="@+id/nav_refresh"
+        android:icon="@android:drawable/ic_menu_rotate"
+        android:title="@string/menu_refresh" />
+</menu>

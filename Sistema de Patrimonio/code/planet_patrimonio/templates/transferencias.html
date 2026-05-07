@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Transferências - Sistema de Patrimônio Planet Internet</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/app-layout.css') }}" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/premium-screens.css') }}" rel="stylesheet" />
+  </head>
+  <body>
+    {% include '_mobile_topbar.html' %}
+    <div class="container-fluid">
+      <div class="row">
+        {% set active_page = 'transferencias' %}
+        {% include '_sidebar.html' %}
+
+        <main class="col-md-9 ms-sm-auto col-lg-10 transfers-shell">
+          <section class="saas-card p-4 mb-4">
+            <div class="d-flex flex-column flex-xl-row justify-content-between gap-3">
+              <div>
+                <h1 class="saas-page-title">Transferências</h1>
+                <p class="saas-page-subtitle">Solicite, acompanhe pendências e consulte o histórico de movimentações.</p>
+              </div>
+              <div class="d-flex gap-2 flex-wrap align-items-center">
+                <a class="btn btn-outline-danger" href="{{ url_for('relatorio_transferencias_pdf') }}">
+                  <i class="bi bi-filetype-pdf me-2"></i>PDF
+                </a>
+                <span class="text-muted"><i class="bi bi-person-circle me-1"></i>{{ current_user.username }}</span>
+              </div>
+            </div>
+          </section>
+
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+              </div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
+
+          {% if can_solicitar_transferencia %}
+          <section class="saas-card p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+              <div>
+                <h5 class="section-title"><i class="bi bi-send"></i>Nova transferência</h5>
+                <p class="text-muted mb-0">Informe o ativo, destino e assinatura de origem para iniciar o fluxo.</p>
+              </div>
+              <span class="soft-badge info">Solicitação</span>
+            </div>
+            <form id="transferForm" method="POST" action="{{ url_for('solicitar_transferencia') }}" enctype="multipart/form-data">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <div class="row g-3">
+                <div class="col-12 col-xl-5">
+                  <label class="form-label fw-semibold">Ativo</label>
+                  <select class="form-select form-select-lg searchable-select" name="ativo_id" required>
+                    <option value="">Selecione o ativo</option>
+                    {% for ativo in ativos %}
+                    <option value="{{ ativo.id }}">{{ ativo.numero_patrimonio }} - {{ ativo.nome }} ({{ ativo.setor.nome if ativo.setor else 'Sem setor' }})</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-12 col-xl-4">
+                  <label class="form-label fw-semibold">Setor destino</label>
+                  <select class="form-select form-select-lg searchable-select" name="setor_destino_id" required>
+                    <option value="">Selecione o setor</option>
+                    {% for setor in setores %}
+                    <option value="{{ setor.id }}">{{ setor.nome }}{% if setor.responsaveis_nomes %} (Resp: {{ setor.responsaveis_nomes | join(', ') }}){% else %} (Sem responsável){% endif %}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-12 col-xl-3">
+                  <label class="form-label fw-semibold">Assinatura origem</label>
+                  <input class="form-control form-control-lg" name="assinatura_origem" required />
+                </div>
+                <div class="col-12 col-lg-6">
+                  <label class="form-label fw-semibold">Motivo</label>
+                  <input class="form-control" name="motivo" placeholder="Opcional" />
+                </div>
+                <div class="col-12 col-lg-6">
+                  <label class="form-label fw-semibold">Foto da transferência</label>
+                  <div class="upload-drop">
+                    <input id="fotoOrigem" type="file" class="form-control" name="foto_origem" accept="image/*" capture="environment" />
+                    <img id="fotoPreview" class="upload-preview" alt="Prévia da foto enviada" />
+                  </div>
+                </div>
+              </div>
+              <div class="mt-4">
+                <button class="btn btn-primary btn-lg fw-semibold" type="submit">
+                  <i class="bi bi-send me-2"></i>Realizar Transferência
+                </button>
+              </div>
+            </form>
+          </section>
+          {% endif %}
+
+          <section class="saas-card mb-4">
+            <div class="p-4 border-bottom d-flex justify-content-between align-items-center">
+              <div>
+                <h5 class="section-title mb-1"><i class="bi bi-hourglass-split"></i>Pendentes</h5>
+                <p class="text-muted mb-0">Transferências aguardando confirmação do destino.</p>
+              </div>
+              <span class="soft-badge warning">{{ pendencias|length }} pendentes</span>
+            </div>
+            <div class="table-responsive">
+              <table class="table modern-table">
+                <thead>
+                  <tr>
+                    <th>Ativo</th>
+                    <th>Origem</th>
+                    <th>Destino</th>
+                    <th>Status</th>
+                    <th>Responsável</th>
+                    <th>Data</th>
+                    <th style="min-width: 300px">Confirmação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for t in pendencias %}
+                  <tr>
+                    <td><strong>{{ t.ativo.numero_patrimonio if t.ativo else '-' }}</strong><br><span class="text-muted">{{ t.ativo.nome if t.ativo else '-' }}</span></td>
+                    <td>{{ t.setor_origem.nome if t.setor_origem else '-' }}</td>
+                    <td>{{ t.setor_destino.nome if t.setor_destino else '-' }}</td>
+                    <td><span class="soft-badge warning"><i class="bi bi-hourglass-split"></i>Pendente</span></td>
+                    <td>{{ t.usuario.username if t.usuario else '-' }}</td>
+                    <td class="text-muted">{{ t.created_at.strftime('%d/%m/%Y %H:%M') if t.created_at else '-' }}</td>
+                    <td>
+                      {% set can_decide = current_user.has_role('super_admin') or current_user.has_role('admin') or ((current_user.has_permission('aprovar_transferencia') or current_user.has_permission('transferir_setor')) and (t.setor_destino and current_user.id in t.setor_destino.responsavel_ids)) %}
+                      {% if can_decide %}
+                      <form method="POST" action="{{ url_for('aprovar_transferencia', transferencia_id=t.id) }}" class="mb-2 action-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                        <div class="input-group input-group-sm">
+                          <input class="form-control" name="assinatura_destino" placeholder="Assinatura recebimento" required />
+                          <button class="btn btn-success" type="submit"><i class="bi bi-check2 me-1"></i>Aceitar</button>
+                        </div>
+                      </form>
+                      <form method="POST" action="{{ url_for('rejeitar_transferencia', transferencia_id=t.id) }}" class="action-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                        <div class="input-group input-group-sm">
+                          <input class="form-control" name="motivo_rejeicao" placeholder="Motivo da rejeição" required />
+                          <button class="btn btn-outline-danger" type="submit"><i class="bi bi-x-lg me-1"></i>Rejeitar</button>
+                        </div>
+                      </form>
+                      {% else %}
+                      <span class="text-muted">Aguardando responsável do setor destino.</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="7"><div class="empty-state-panel"><i class="bi bi-check-circle fs-1 d-block mb-2"></i>Nenhuma transferência pendente.</div></td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="saas-card">
+            <div class="p-4 border-bottom">
+              <div class="d-flex flex-column flex-xl-row justify-content-between gap-3">
+                <div>
+                  <h5 class="section-title mb-1"><i class="bi bi-clock-history"></i>Histórico</h5>
+                  <p class="text-muted mb-0">Últimas decisões de transferência ordenadas por data.</p>
+                </div>
+                <form class="saas-toolbar" method="GET" action="{{ url_for('transferencias') }}">
+                  <select class="form-select" name="status_hist" style="max-width: 180px;">
+                    <option value="">Todos</option>
+                    <option value="aceita" {% if status_hist == 'aceita' %}selected{% endif %}>Aceita</option>
+                    <option value="rejeitada" {% if status_hist == 'rejeitada' %}selected{% endif %}>Rejeitada</option>
+                  </select>
+                  <div class="saas-search">
+                    <i class="bi bi-search"></i>
+                    <input class="form-control" name="busca_hist" value="{{ busca_hist or '' }}" placeholder="Buscar patrimônio ou ativo" />
+                  </div>
+                  <button class="btn btn-outline-primary" type="submit">Filtrar</button>
+                  <a class="btn btn-outline-secondary" href="{{ url_for('transferencias') }}">Limpar</a>
+                </form>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table modern-table">
+                <thead>
+                  <tr>
+                    <th>Ativo</th>
+                    <th>Origem</th>
+                    <th>Destino</th>
+                    <th>Status</th>
+                    <th>Solicitante</th>
+                    <th>Decisão</th>
+                    <th>Detalhes</th>
+                    <th>Foto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for t in historico_transferencias %}
+                  <tr>
+                    <td><strong>{{ t.ativo.numero_patrimonio if t.ativo else '-' }}</strong><br><span class="text-muted">{{ t.ativo.nome if t.ativo else '-' }}</span></td>
+                    <td>{{ t.setor_origem.nome if t.setor_origem else '-' }}</td>
+                    <td>{{ t.setor_destino.nome if t.setor_destino else '-' }}</td>
+                    <td>
+                      {% if t.status == 'aceita' %}
+                      <span class="soft-badge success"><i class="bi bi-check-circle"></i>Aceita</span>
+                      {% elif t.status == 'rejeitada' %}
+                      <span class="soft-badge danger"><i class="bi bi-x-circle"></i>Rejeitada</span>
+                      {% else %}
+                      <span class="soft-badge neutral">{{ t.status }}</span>
+                      {% endif %}
+                    </td>
+                    <td>{{ t.usuario.username if t.usuario else '-' }}</td>
+                    <td><span class="text-muted">{{ t.aprovado_em.strftime('%d/%m/%Y %H:%M') if t.aprovado_em else '-' }}</span><br><small>{{ t.aprovado_por.username if t.aprovado_por else '-' }}</small></td>
+                    <td><small>{% if t.status == 'rejeitada' %}{{ t.rejeicao_motivo or '-' }}{% else %}{{ t.motivo or '-' }}{% endif %}</small></td>
+                    <td>
+                      {% if t.foto_origem_path %}
+                      <a href="{{ url_for('static', filename=t.foto_origem_path) }}" target="_blank" class="icon-action primary" title="Ver foto"><i class="bi bi-image"></i></a>
+                      {% else %}
+                      <span class="text-muted">-</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="8"><div class="empty-state-panel"><i class="bi bi-clock fs-1 d-block mb-2"></i>Sem histórico de transferências finalizadas.</div></td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        document.body.classList.add('page-loaded');
+        const isMobile = window.innerWidth < 768;
+        const sidebar = document.getElementById("sidebarMenu");
+        if (sidebar) {
+          document.querySelectorAll("#sidebarMenu .nav-link").forEach(function (link) {
+            link.addEventListener("click", function () {
+              if (isMobile && sidebar.classList.contains("show") && window.bootstrap) {
+                bootstrap.Collapse.getOrCreateInstance(sidebar, { toggle: false }).hide();
+              }
+            });
+          });
+        }
+
+        document.querySelectorAll('[title]').forEach(function (el) { new bootstrap.Tooltip(el); });
+
+        const photoInput = document.getElementById('fotoOrigem');
+        const preview = document.getElementById('fotoPreview');
+        if (photoInput && preview) {
+          photoInput.addEventListener('change', function () {
+            const file = photoInput.files && photoInput.files[0];
+            if (!file) {
+              preview.style.display = 'none';
+              preview.removeAttribute('src');
+              return;
+            }
+            preview.src = URL.createObjectURL(file);
+            preview.style.display = 'block';
+          });
+        }
+
+        document.querySelectorAll('form').forEach(function (form) {
+          form.addEventListener('submit', function () {
+            const button = form.querySelector('button[type="submit"]');
+            if (button) {
+              button.disabled = true;
+              button.dataset.originalText = button.innerHTML;
+              button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processando';
+            }
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

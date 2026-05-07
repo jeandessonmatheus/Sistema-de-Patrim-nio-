@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Histórico de Auditoria - Sistema de Patrimônio Planet Internet</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body>
+    {% include '_mobile_topbar.html' %}
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            {% set active_page = 'historico' %}
+{% include '_sidebar.html' %}
+
+            <!-- Main content -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+                <!-- Header -->
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <div>
+                        <h1 class="h2"><i class="bi bi-shield-lock text-primary"></i> Histórico de Auditoria</h1>
+                        <p class="text-muted mb-0">Registro permanente de todas as ações realizadas no sistema</p>
+                    </div>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <div class="d-flex gap-2 align-items-center">
+                            <span class="badge bg-primary fs-6">
+                                <i class="bi bi-database me-1"></i> {{ total_registros }} registros
+                            </span>
+                            <span class="badge bg-secondary fs-6">
+                                <i class="bi bi-people me-1"></i> {{ total_usuarios_ativos }} usuários
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info Alert -->
+                <div class="alert alert-info mb-4" role="alert">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-info-circle fs-5 me-2"></i>
+                        <div>
+                            <strong>Histórico Imutável:</strong> Todas as ações são registradas automaticamente e não podem ser excluídas ou alteradas.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filters Card -->
+                <div class="card mb-4">
+                    <div class="card-header bg-light">
+                        <h5 class="mb-0"><i class="bi bi-funnel me-2"></i>Filtros de Busca</h5>
+                    </div>
+                    <div class="card-body">
+                        <form method="GET" action="{{ url_for('historico_usuarios') }}" class="row g-3">
+                            <div class="col-md-3">
+                                <label for="usuario_id" class="form-label fw-semibold">Usuário</label>
+                                <select class="form-select" id="usuario_id" name="usuario_id">
+                                    <option value="">Todos os usuários</option>
+                                    {% for usuario in usuarios %}
+                                    <option value="{{ usuario.id }}" {% if usuario.id == usuario_id_selecionado %}selected{% endif %}>
+                                        {{ usuario.username }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="acao" class="form-label fw-semibold">Ação</label>
+                                <select class="form-select" id="acao" name="acao">
+                                    <option value="">Todas as ações</option>
+                                    {% for acao in acoes_disponiveis %}
+                                    <option value="{{ acao }}" {% if acao == acao_selecionada %}selected{% endif %}>
+                                        {{ acao }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="tabela" class="form-label fw-semibold">Módulo</label>
+                                <select class="form-select" id="tabela" name="tabela">
+                                    <option value="">Todos os módulos</option>
+                                    {% for tabela in tabelas_disponiveis %}
+                                    <option value="{{ tabela }}" {% if tabela == tabela_selecionada %}selected{% endif %}>
+                                        {{ tabela }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="data_inicio" class="form-label fw-semibold">Data Início</label>
+                                <input type="date" class="form-control" id="data_inicio" name="data_inicio" value="{{ data_inicio }}">
+                            </div>
+                            <div class="col-md-2">
+                                <label for="data_fim" class="form-label fw-semibold">Data Fim</label>
+                                <input type="date" class="form-control" id="data_fim" name="data_fim" value="{{ data_fim }}">
+                            </div>
+                            <div class="col-md-1">
+                                <label class="form-label">&nbsp;</label>
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="bi bi-search"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                        {% if usuario_id_selecionado or acao_selecionada or tabela_selecionada or data_inicio or data_fim %}
+                        <div class="mt-2">
+                            <a href="{{ url_for('historico_usuarios') }}" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-x-lg me-1"></i> Limpar filtros
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- History Table -->
+                <div class="card">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-list-ul me-2"></i>Registros de Atividade</h5>
+                        <span class="badge bg-light text-dark">{{ logs|length }} registro(s)</span>
+                    </div>
+                    <div class="card-body p-0">
+                        {% if logs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover table-striped mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="ps-4" style="width: 150px;">Data/Hora</th>
+                                        <th style="width: 220px;"><i class="bi bi-person me-1"></i>Usuário Responsável</th>
+                                        <th style="width: 120px;"><i class="bi bi-gear me-1"></i>Ação</th>
+                                        <th style="width: 140px;"><i class="bi bi-grid me-1"></i>Módulo</th>
+                                        <th class="text-center" style="width: 80px;">ID</th>
+                                        <th style="width: 120px;"><i class="bi bi-globe me-1"></i>IP</th>
+                                        <th class="pe-4" style="min-width: 180px;"><i class="bi bi-info-circle me-1"></i>Detalhes</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for log in logs %}
+                                    <tr class="align-middle">
+                                        <td class="ps-4">
+                                            <div class="d-flex flex-column">
+                                                <span class="fw-semibold">{{ log.data_hora.strftime('%d/%m/%Y') }}</span>
+                                                <small class="text-muted">{{ log.data_hora.strftime('%H:%M:%S') }}</small>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <div class="avatar-circle bg-primary text-white me-2">
+                                                    {{ log.usuario.username[0].upper() if log.usuario else 'S' }}
+                                                </div>
+                                                <div>
+                                                    <div class="fw-semibold">
+                                                        {{ log.usuario.username if log.usuario else 'Sistema' }}
+                                                    </div>
+                                                    <small class="text-muted">
+                                                        {% if log.usuario and log.usuario.email %}
+                                                        {{ log.usuario.email[:30] }}{% if log.usuario.email|length > 30 %}...{% endif %}
+                                                        {% else %}
+                                                        -
+                                                        {% endif %}
+                                                    </small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {% if log.acao == 'criar' %}
+                                            <span class="badge bg-success"><i class="bi bi-plus-circle me-1"></i>Criar</span>
+                                            {% elif log.acao == 'editar' %}
+                                            <span class="badge bg-warning text-dark"><i class="bi bi-pencil me-1"></i>Editar</span>
+                                            {% elif log.acao == 'excluir' %}
+                                            <span class="badge bg-danger"><i class="bi bi-trash me-1"></i>Excluir</span>
+                                            {% elif 'abrir' in log.acao %}
+                                            <span class="badge bg-info"><i class="bi bi-folder-open me-1"></i>Abrir</span>
+                                            {% elif 'finalizar' in log.acao %}
+                                            <span class="badge bg-primary"><i class="bi bi-check-circle me-1"></i>Finalizar</span>
+                                            {% elif 'atualizar' in log.acao %}
+                                            <span class="badge bg-secondary"><i class="bi bi-arrow-repeat me-1"></i>Atualizar</span>
+                                            {% elif 'cancelar' in log.acao %}
+                                            <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Cancelar</span>
+                                            {% else %}
+                                            <span class="badge bg-light text-dark">{{ log.acao }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="fw-semibold text-capitalize">{{ log.tabela }}</span>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-light text-dark">#{{ log.registro_id }}</span>
+                                        </td>
+                                        <td>
+                                            <code class="small">{{ log.ip or '-' }}</code>
+                                        </td>
+                                        <td class="pe-4">
+                                            {% if log.dados_anteriores or log.dados_novos %}
+                                            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#details-{{ log.id }}">
+                                                <i class="bi bi-eye me-1"></i> Ver
+                                            </button>
+                                            {% else %}
+                                            <span class="text-muted">-</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% if log.dados_anteriores or log.dados_novos %}
+                                    <tr class="table-light">
+                                        <td colspan="7" class="p-0 border-0">
+                                            <div class="collapse" id="details-{{ log.id }}">
+                                                <div class="p-3 bg-light">
+                                                    <div class="row">
+                                                        {% if log.dados_anteriores %}
+                                                        <div class="col-md-6">
+                                                            <h6 class="text-danger mb-2"><i class="bi bi-arrow-left me-1"></i>Dados Anteriores</h6>
+                                                            <pre class="bg-white p-2 rounded small mb-0" style="max-height: 150px; overflow-y: auto;">{{ log.dados_anteriores }}</pre>
+                                                        </div>
+                                                        {% endif %}
+                                                        {% if log.dados_novos %}
+                                                        <div class="col-md-6">
+                                                            <h6 class="text-success mb-2"><i class="bi bi-arrow-right me-1"></i>Dados Novos</h6>
+                                                            <pre class="bg-white p-2 rounded small mb-0" style="max-height: 150px; overflow-y: auto;">{{ log.dados_novos }}</pre>
+                                                        </div>
+                                                        {% endif %}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endif %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="text-center py-5">
+                            <i class="bi bi-inbox fs-1 text-muted mb-3 d-block"></i>
+                            <p class="text-muted mb-0">Nenhum registro encontrado</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <footer class="pt-4 my-md-5 pt-md-5 border-top">
+                    <div class="row text-center text-muted">
+                        <div class="col-12">
+                            <small>Sistema de Patrimônio Planet Internet &copy; 2026</small>
+                        </div>
+                    </div>
+                </footer>
+            </main>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const isMobile = window.innerWidth < 768;
+            const sidebar = document.getElementById('sidebarMenu');
+
+            if (sidebar) {
+                document.querySelectorAll('#sidebarMenu .nav-link').forEach(function (link) {
+                    link.addEventListener('click', function () {
+                        if (isMobile && sidebar.classList.contains('show') && window.bootstrap) {
+                            const collapse = window.bootstrap.Collapse.getOrCreateInstance(sidebar, { toggle: false });
+                            collapse.hide();
+                        }
+                    });
+                });
+            }
+
+            document.querySelectorAll('table').forEach(function (table) {
+                if (!table.parentElement || !table.parentElement.classList.contains('table-responsive')) {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'table-responsive';
+                    table.parentNode.insertBefore(wrapper, table);
+                    wrapper.appendChild(table);
+                }
+            });
+
+            if (isMobile) {
+                document.querySelectorAll('.modal-dialog').forEach(function (dialog) {
+                    dialog.classList.add('modal-fullscreen-sm-down');
+                });
+            }
+        });
+    </script></body>
+</html>
+
+
+
+
+

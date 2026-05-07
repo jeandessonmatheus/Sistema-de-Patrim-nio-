@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ordens de Serviço - Sistema de Patrimônio Planet Internet</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body>
+    {% include '_mobile_topbar.html' %}
+
+    <div class="container-fluid">
+        <div class="row">
+            {% set active_page = 'ordens' %}
+            {% include '_sidebar.html' %}
+
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-3 bg-light">
+                <section class="saas-card p-4 mb-4">
+                <div class="d-flex flex-column flex-xl-row justify-content-between gap-3">
+                    <div>
+                        <h1 class="saas-page-title">Ordens de Serviço</h1>
+                        <p class="saas-page-subtitle">Gerencie atendimento técnico, prioridades, SLA e histórico de OS.</p>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a class="btn btn-outline-danger" href="{{ url_for('relatorio_ordens_pdf') }}"><i class="bi bi-filetype-pdf me-2"></i>PDF</a>
+                        <a class="btn btn-outline-dark" href="{{ url_for('ordens_servico_kanban') }}"><i class="bi bi-kanban me-2"></i>Kanban</a>
+                        {% if current_user.has_permission('abrir_os') %}
+                        <a class="btn btn-primary fw-semibold" href="{{ url_for('nova_ordem_servico') }}"><i class="bi bi-plus-lg me-2"></i>Nova OS</a>
+                        {% endif %}
+                    </div>
+                </div>
+                </section>
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                {% endfor %}
+                {% endif %}
+                {% endwith %}
+
+                <div class="card mb-3 saas-card">
+                    <div class="card-body">
+                        <form id="ordensFilterForm" class="row g-3 align-items-end" method="GET" action="{{ url_for('ordens_servico') }}">
+                            <div class="col-12 col-lg-4">
+                                <label class="form-label fw-semibold">Busca</label>
+                                <div class="saas-search">
+                                    <i class="bi bi-search"></i>
+                                    <input class="form-control form-control-lg" name="busca" value="{{ busca }}" placeholder="Número, descrição ou ativo">
+                                </div>
+                            </div>
+                            <div class="col-6 col-lg-2">
+                                <label class="form-label fw-semibold">Status</label>
+                                <select class="form-select" name="status">
+                                    <option value="">Status</option>
+                                    <option value="pendentes" {% if status_filter == 'pendentes' %}selected{% endif %}>Pendentes (todas)</option>
+                                    <option value="aberta" {% if status_filter == 'aberta' %}selected{% endif %}>Aberta</option>
+                                    <option value="em_andamento" {% if status_filter == 'em_andamento' %}selected{% endif %}>Em andamento</option>
+                                    <option value="aguardando_peca" {% if status_filter == 'aguardando_peca' %}selected{% endif %}>Aguardando peça</option>
+                                    <option value="finalizada" {% if status_filter == 'finalizada' %}selected{% endif %}>Finalizada</option>
+                                    <option value="cancelada" {% if status_filter == 'cancelada' %}selected{% endif %}>Cancelada</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-lg-2">
+                                <label class="form-label fw-semibold">Prioridade</label>
+                                <select class="form-select" name="prioridade">
+                                    <option value="">Prioridade</option>
+                                    <option value="baixa" {% if prioridade_filter == 'baixa' %}selected{% endif %}>Baixa</option>
+                                    <option value="media" {% if prioridade_filter == 'media' %}selected{% endif %}>Média</option>
+                                    <option value="alta" {% if prioridade_filter == 'alta' %}selected{% endif %}>Alta</option>
+                                    <option value="urgente" {% if prioridade_filter == 'urgente' %}selected{% endif %}>Urgente</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-lg-2">
+                                <label class="form-label fw-semibold">Técnico</label>
+                                <select class="form-select" name="tecnico">
+                                    <option value="">Técnico</option>
+                                    {% for t in tecnicos %}
+                                    <option value="{{ t.id }}" {% if tecnico_filter and tecnico_filter|int == t.id %}selected{% endif %}>{{ t.username }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6 col-lg-1"><label class="form-label fw-semibold">Início</label><input type="date" class="form-control" name="data_inicio" value="{{ data_inicio }}"></div>
+                            <div class="col-6 col-lg-1"><label class="form-label fw-semibold">Fim</label><input type="date" class="form-control" name="data_fim" value="{{ data_fim }}"></div>
+                            <div class="col-12 col-lg-1 d-grid"><button class="btn btn-primary" type="submit"><i class="bi bi-funnel"></i></button></div>
+                        </form>
+                        <div class="mt-2 d-flex gap-2 filter-actions flex-column flex-md-row">
+                            <a class="btn btn-outline-success btn-sm" href="{{ url_for('ordens_servico', busca=busca, status=status_filter, prioridade=prioridade_filter, tecnico=tecnico_filter, data_inicio=data_inicio, data_fim=data_fim, export='csv') }}">Exportar CSV</a>
+                            <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('ordens_servico') }}">Limpar</a>
+                        </div>
+                    </div>
+                </div>
+
+                {% if not ordens %}
+                <div class="alert alert-warning">
+                    Nenhuma ordem de serviço encontrada para os filtros informados. Ajuste os critérios e tente novamente.
+                </div>
+                {% endif %}
+
+                <div class="card saas-card">
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table modern-table align-middle">
+                                <thead>
+                                <tr>
+                                    <th>Número</th>
+                                    <th>Ativo</th>
+                                    <th>Prioridade</th>
+                                    <th>Status</th>
+                                    <th>Técnico</th>
+                                    <th>SLA</th>
+                                    <th></th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                {% for ordem in ordens %}
+                                <tr>
+                                    <td data-label="Número"><strong>{{ ordem.numero_os }}</strong></td>
+                                    <td data-label="Ativo">{{ ordem.ativo.nome if ordem.ativo else '-' }}</td>
+                                    <td data-label="Prioridade"><span class="soft-badge {% if ordem.prioridade == 'urgente' %}danger{% elif ordem.prioridade == 'alta' %}warning{% else %}neutral{% endif %}">{{ ordem.prioridade }}</span></td>
+                                    <td data-label="Status">
+                                        <span class="soft-badge {% if ordem.status == 'finalizada' %}success{% elif ordem.status == 'cancelada' %}neutral{% else %}info{% endif %}">{{ ordem.status }}</span>
+                                        {% if ordem.atrasada %}<span class="soft-badge danger ms-1">atrasada</span>{% endif %}
+                                    </td>
+                                    <td data-label="Técnico">{{ ordem.tecnico.username if ordem.tecnico else '-' }}</td>
+                                    <td data-label="SLA">{{ ordem.prazo_sla.strftime('%d/%m %H:%M') if ordem.prazo_sla else '-' }}</td>
+                                    <td data-label="Ações" class="text-end">
+                                        <a class="icon-action primary" title="Detalhes" href="{{ url_for('ordem_servico_detalhes', os_id=ordem.id) }}"><i class="bi bi-eye"></i></a>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="7" class="text-center text-muted">Nenhuma OS encontrada.</td></tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const sidebar = document.getElementById('sidebarMenu');
+            if (!sidebar) return;
+            document.querySelectorAll('#sidebarMenu .nav-link').forEach(function (link) {
+                link.addEventListener('click', function () {
+                    if (window.innerWidth < 768 && sidebar.classList.contains('show') && window.bootstrap) {
+                        const collapse = window.bootstrap.Collapse.getOrCreateInstance(sidebar, { toggle: false });
+                        collapse.hide();
+                    }
+                });
+            });
+
+            const form = document.getElementById('ordensFilterForm');
+            if (form) {
+                form.addEventListener('submit', function () {
+                    const submitButton = form.querySelector('button[type="submit"]');
+                    if (submitButton) {
+                        submitButton.disabled = true;
+                        submitButton.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

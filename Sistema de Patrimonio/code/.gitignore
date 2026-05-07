@@ -1,0 +1,33 @@
+# Python / Flask
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+.env
+*.env
+!*.env.example
+
+# Banco local e instâncias
+instance/
+planet_patrimonio/instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploads gerados em runtime
+planet_patrimonio/static/uploads/
+
+# Android / Gradle
+android-sdk/
+gradle-*/
+*.zip
+planet_patrimonio_android/.gradle/
+planet_patrimonio_android/app/build/
+planet_patrimonio_android/build/
+
+# IDE
+.idea/
+*.iml
+.vscode/

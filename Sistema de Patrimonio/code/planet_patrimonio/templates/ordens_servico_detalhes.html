@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Detalhes OS - Sistema de Patrimônio Planet Internet</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+      rel="stylesheet"
+    />
+    <style>
+      .detail-image {
+        max-width: 300px;
+        max-height: 300px;
+        object-fit: cover;
+        border: 1px solid #ddd;
+        border-radius: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    {% include '_mobile_topbar.html' %}
+    <div class="container-fluid">
+      <div class="row">
+        {% set active_page = 'ordens' %} {% include '_sidebar.html' %}
+
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+          <div
+            class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom"
+          >
+            <h1 class="h2">Ordem de Serviço</h1>
+            <div class="btn-toolbar mb-2 mb-md-0">
+              <div class="btn-group me-2">
+                <span class="navbar-text">
+                  <i class="bi bi-person-circle"></i> {{ current_user.username
+                  }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {% with messages = get_flashed_messages(with_categories=true) %} {% if
+          messages %} {% for category, message in messages %}
+          <div
+            class="alert alert-{{ category }} alert-dismissible fade show"
+            role="alert"
+          >
+            {{ message }}
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="alert"
+            ></button>
+          </div>
+          {% endfor %} {% endif %} {% endwith %}
+
+          <!-- Informações da OS -->
+          <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+              <h5 class="mb-0">
+                <i class="bi bi-person-vcard"></i> OS {{ ordem_servico.numero_os
+                }}
+              </h5>
+            </div>
+            <div class="card-body">
+              <div class="row">
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label text-muted">Status:</label>
+                    <p>
+                      {% if ordem_servico.status == 'aberta' %}
+                      <span class="badge bg-success">Aberta</span>
+                      {% elif ordem_servico.status == 'em_andamento' %}
+                      <span class="badge bg-primary">Em Andamento</span>
+                      {% elif ordem_servico.status == 'finalizada' %}
+                      <span class="badge bg-info">Finalizada</span>
+                      {% elif ordem_servico.status == 'aguardando_peca' %}
+                      <span class="badge bg-warning text-dark"
+                        >Aguardando Peça</span
+                      >
+                      {% elif ordem_servico.status == 'cancelada' %}
+                      <span class="badge bg-secondary">Cancelada</span>
+                      {% endif %}
+                    </p>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label text-muted">Prioridade:</label>
+                    <p>
+                      {% if ordem_servico.prioridade == 'baixa' %}
+                      <span class="badge bg-secondary">Baixa</span>
+                      {% elif ordem_servico.prioridade == 'media' %}
+                      <span class="badge bg-primary">Média</span>
+                      {% elif ordem_servico.prioridade == 'alta' %}
+                      <span class="badge bg-warning text-dark">Alta</span>
+                      {% elif ordem_servico.prioridade == 'urgente' %}
+                      <span class="badge bg-danger">Urgente</span>
+                      {% endif %}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label text-muted">Ativo:</label>
+                    <p>
+                      <a
+                        href="{{ url_for('ativo_detalhes', ativo_id=ordem_servico.ativo_id) }}"
+                      >
+                        {{ ordem_servico.ativo.numero_patrimonio }} - {{
+                        ordem_servico.ativo.nome }}
+                      </a>
+                    </p>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label text-muted"
+                      >Técnico Responsável:</label
+                    >
+                    <p>
+                      {{ ordem_servico.tecnico.username if ordem_servico.tecnico
+                      else 'Não atribuído' }}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label text-muted"
+                  >Descrição do Problema:</label
+                >
+                <p class="border rounded p-2 bg-light">
+                  {{ ordem_servico.descricao_problema }}
+                </p>
+              </div>
+
+              <div class="row">
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label text-muted"
+                      >Data de Abertura:</label
+                    >
+                    <p>
+                      {{ ordem_servico.data_abertura.strftime('%d/%m/%Y às
+                      %H:%M') if ordem_servico.data_abertura else '-' }}
+                    </p>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label text-muted"
+                      >Data de Fechamento:</label
+                    >
+                    <p>
+                      {{ ordem_servico.data_fechamento.strftime('%d/%m/%Y às
+                      %H:%M') if ordem_servico.data_fechamento else '-' }}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label text-muted"
+                      >Usuário que Abriu:</label
+                    >
+                    <p>{{ ordem_servico.usuario_abertura.username }}</p>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="mb-3">
+                    <label class="form-label text-muted"
+                      >Usuário que Fechou:</label
+                    >
+                    <p>
+                      {{ ordem_servico.usuario_fechamento.username if
+                      ordem_servico.usuario_fechamento else '-' }}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fotos -->
+          <div class="card mb-4">
+            <div class="card-header bg-secondary text-white">
+              <h5 class="mb-0"><i class="bi bi-camera"></i> Fotos</h5>
+            </div>
+            <div class="card-body">
+              <div class="row">
+                <div class="col-md-6 text-center">
+                  <label class="form-label text-muted d-block"
+                    >Foto ANTES:</label
+                  >
+                  {% if ordem_servico.foto_antes %}
+                  <img
+                    src="{{ url_for('static', filename=ordem_servico.foto_antes) }}"
+                    class="detail-image mb-2"
+                    alt="Foto Antes"
+                  />
+                  {% else %}
+                  <p class="text-muted">Sem foto</p>
+                  {% endif %}
+                </div>
+                <div class="col-md-6 text-center">
+                  <label class="form-label text-muted d-block"
+                    >Foto DEPOIS:</label
+                  >
+                  {% if ordem_servico.foto_depois %}
+                  <img
+                    src="{{ url_for('static', filename=ordem_servico.foto_depois) }}"
+                    class="detail-image mb-2"
+                    alt="Foto Depois"
+                  />
+                  {% else %}
+                  <p class="text-muted">Aguardando finalização</p>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ações -->
+          <div class="card mb-4">
+            <div class="card-header bg-dark text-white">
+              <h5 class="mb-0"><i class="bi bi-gear"></i> Ações</h5>
+            </div>
+            <div class="card-body">
+              {% if ordem_servico.status == 'aberta' or ordem_servico.status ==
+              'em_andamento' %} {% if current_user.has_permission('abrir_os') %}
+              <!-- Atualizar OS -->
+              <button
+                type="button"
+                class="btn btn-warning"
+                data-bs-toggle="modal"
+                data-bs-target="#atualizarModal"
+              >
+                <i class="bi bi-pencil"></i> Atualizar OS
+              </button>
+              {% endif %} {% if current_user.has_permission('finalizar_os') %}
+              <a
+                href="{{ url_for('finalizar_ordem_servico', os_id=ordem_servico.id) }}"
+                class="btn btn-success"
+              >
+                <i class="bi bi-check-circle"></i> Finalizar OS
+              </a>
+              {% endif %} {% if current_user.has_permission('abrir_os') %}
+              <button
+                type="button"
+                class="btn btn-danger"
+                data-bs-toggle="modal"
+                data-bs-target="#cancelarModal"
+              >
+                <i class="bi bi-x-circle"></i> Cancelar OS
+              </button>
+              {% endif %} {% endif %}
+
+              <a
+                href="{{ url_for('ordens_servico') }}"
+                class="btn btn-secondary"
+              >
+                <i class="bi bi-arrow-left"></i> Voltar
+              </a>
+            </div>
+          </div>
+
+          <div class="card mb-4">
+            <div class="card-header bg-light">
+              <h5 class="mb-0">Checklist / Anexos / Laudo</h5>
+            </div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-12 col-lg-4">
+                  <form
+                    method="POST"
+                    action="{{ url_for('adicionar_checklist_os', os_id=ordem_servico.id) }}"
+                  >
+                    <input
+                      type="hidden"
+                      name="csrf_token"
+                      value="{{ csrf_token }}"
+                    />
+                    <label class="form-label">Novo item checklist</label>
+                    <input
+                      class="form-control mb-2"
+                      name="item"
+                      placeholder="Ex: Teste de rede"
+                    />
+                    <input
+                      class="form-control mb-2"
+                      name="observacao"
+                      placeholder="Observação"
+                    />
+                    <button class="btn btn-primary btn-sm" type="submit">
+                      Adicionar
+                    </button>
+                  </form>
+                </div>
+                <div class="col-12 col-lg-4">
+                  <form
+                    method="POST"
+                    enctype="multipart/form-data"
+                    action="{{ url_for('upload_anexo_os', os_id=ordem_servico.id) }}"
+                  >
+                    <input
+                      type="hidden"
+                      name="csrf_token"
+                      value="{{ csrf_token }}"
+                    />
+                    <label class="form-label">Anexo técnico (imagem)</label>
+                    <input
+                      class="form-control mb-2"
+                      type="file"
+                      name="anexo"
+                      accept="image/*"
+                      capture="environment"
+                    />
+                    <button class="btn btn-secondary btn-sm" type="submit">
+                      Enviar anexo
+                    </button>
+                  </form>
+                </div>
+                <div class="col-12 col-lg-4">
+                  <form
+                    method="POST"
+                    action="{{ url_for('salvar_laudo_os', os_id=ordem_servico.id) }}"
+                  >
+                    <input
+                      type="hidden"
+                      name="csrf_token"
+                      value="{{ csrf_token }}"
+                    />
+                    <label class="form-label">Laudo final</label>
+                    <textarea
+                      class="form-control mb-2"
+                      rows="3"
+                      name="conteudo"
+                    >
+{{ ordem_servico.laudo.conteudo if ordem_servico.laudo else '' }}</textarea
+                    >
+                    <div class="d-flex gap-2">
+                      <button class="btn btn-success btn-sm" type="submit">
+                        Salvar laudo
+                      </button>
+                      {% if ordem_servico.laudo %}
+                      <a
+                        class="btn btn-outline-dark btn-sm"
+                        href="{{ url_for('laudo_pdf_os', os_id=ordem_servico.id) }}"
+                        >PDF</a
+                      >
+                      {% endif %}
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Modal Atualizar -->
+          {% if ordem_servico.status == 'aberta' or ordem_servico.status ==
+          'em_andamento' %}
+          <div class="modal fade" id="atualizarModal" tabindex="-1">
+            <div class="modal-dialog">
+              <div class="modal-content">
+                <div class="modal-header">
+                  <h5 class="modal-title">Atualizar OS</h5>
+                  <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                  ></button>
+                </div>
+                <form
+                  method="POST"
+                  action="{{ url_for('atualizar_ordem_servico', os_id=ordem_servico.id) }}"
+                >
+                  <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token }}"
+                  />
+                  <div class="modal-body">
+                    <div class="mb-3">
+                      <label for="tecnico_id" class="form-label"
+                        >Técnico Responsável:</label
+                      >
+                      <select
+                        class="form-select"
+                        id="tecnico_id"
+                        name="tecnico_id"
+                      >
+                        <option value="">Selecione um técnico</option>
+                        {% for tecnico in tecnicos %}
+                        <option
+                          value="{{ tecnico.id }}"
+                          {% if ordem_servico.tecnico_id == tecnico.id %}selected{% endif %}
+                        >
+                          {{ tecnico.username }}
+                        </option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="mb-3">
+                      <label for="prioridade" class="form-label"
+                        >Prioridade:</label
+                      >
+                      <select
+                        class="form-select"
+                        id="prioridade"
+                        name="prioridade"
+                      >
+                        <option
+                          value="baixa"
+                          {% if ordem_servico.prioridade == 'baixa' %}selected{% endif %}
+                        >
+                          Baixa
+                        </option>
+                        <option
+                          value="media"
+                          {% if ordem_servico.prioridade == 'media' %}selected{% endif %}
+                        >
+                          Média
+                        </option>
+                        <option
+                          value="alta"
+                          {% if ordem_servico.prioridade == 'alta' %}selected{% endif %}
+                        >
+                          Alta
+                        </option>
+                        <option
+                          value="urgente"
+                          {% if ordem_servico.prioridade == 'urgente' %}selected{% endif %}
+                        >
+                          Urgente
+                        </option>
+                      </select>
+                    </div>
+                    <div class="mb-3">
+                      <label for="status" class="form-label">Status:</label>
+                      <select class="form-select" id="status" name="status">
+                        <option
+                          value="aberta"
+                          {% if ordem_servico.status == 'aberta' %}selected{% endif %}
+                        >
+                          Aberta
+                        </option>
+                        <option
+                          value="em_andamento"
+                          {% if ordem_servico.status == 'em_andamento' %}selected{% endif %}
+                        >
+                          Em Andamento
+                        </option>
+                        <option
+                          value="aguardando_peca"
+                          {% if ordem_servico.status == 'aguardando_peca' %}selected{% endif %}
+                        >
+                          Aguardando Peça
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="modal-footer">
+                    <button
+                      type="button"
+                      class="btn btn-secondary"
+                      data-bs-dismiss="modal"
+                    >
+                      Fechar
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                      Salvar
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Modal Cancelar -->
+          <div class="modal fade" id="cancelarModal" tabindex="-1">
+            <div class="modal-dialog">
+              <div class="modal-content">
+                <div class="modal-header">
+                  <h5 class="modal-title">Cancelar OS</h5>
+                  <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                  ></button>
+                </div>
+                <form
+                  method="POST"
+                  action="{{ url_for('cancelar_ordem_servico', os_id=ordem_servico.id) }}"
+                >
+                  <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token }}"
+                  />
+                  <div class="modal-body">
+                    <p>
+                      Tem certeza que deseja cancelar a OS {{
+                      ordem_servico.numero_os }}?
+                    </p>
+                    <p class="text-muted">
+                      O status do ativo será alterado para "Ativo".
+                    </p>
+                  </div>
+                  <div class="modal-footer">
+                    <button
+                      type="button"
+                      class="btn btn-secondary"
+                      data-bs-dismiss="modal"
+                    >
+                      Fechar
+                    </button>
+                    <button type="submit" class="btn btn-danger">
+                      Confirmar Cancelamento
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+
+          <footer class="pt-4 my-md-5 pt-md-5 border-top">
+            <div class="row text-center text-muted">
+              <div class="col-12">
+                <small>Sistema de Patrimônio Planet Internet &copy; 2026</small>
+              </div>
+            </div>
+          </footer>
+        </main>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        const isMobile = window.innerWidth < 768;
+        const sidebar = document.getElementById("sidebarMenu");
+
+        if (sidebar) {
+          document
+            .querySelectorAll("#sidebarMenu .nav-link")
+            .forEach(function (link) {
+              link.addEventListener("click", function () {
+                if (
+                  isMobile &&
+                  sidebar.classList.contains("show") &&
+                  window.bootstrap
+                ) {
+                  const collapse =
+                    window.bootstrap.Collapse.getOrCreateInstance(sidebar, {
+                      toggle: false,
+                    });
+                  collapse.hide();
+                }
+              });
+            });
+        }
+
+        document.querySelectorAll("table").forEach(function (table) {
+          if (
+            !table.parentElement ||
+            !table.parentElement.classList.contains("table-responsive")
+          ) {
+            const wrapper = document.createElement("div");
+            wrapper.className = "table-responsive";
+            table.parentNode.insertBefore(wrapper, table);
+            wrapper.appendChild(table);
+          }
+        });
+
+        if (isMobile) {
+          document.querySelectorAll(".modal-dialog").forEach(function (dialog) {
+            dialog.classList.add("modal-fullscreen-sm-down");
+          });
+        }
+      });
+    </script>
+  </body>
+</html>

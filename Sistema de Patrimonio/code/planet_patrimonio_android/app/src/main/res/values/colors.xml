@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+    <color name="brand_primary">#0F3D91</color>
+    <color name="brand_primary_dark">#0A2C6A</color>
+    <color name="brand_accent">#28A8E0</color>
+    <color name="splash_bg">#0A2C6A</color>
+    <color name="icon_bg_start">#0A2C6A</color>
+    <color name="icon_bg_end">#0F3D91</color>
+    <color name="icon_ring">#66C7ECFF</color>
+    <color name="icon_inner">#0F3D91</color>
+    <color name="icon_mark">#FFFFFF</color>
+    <color name="icon_mark_accent">#28A8E0</color>
+    <color name="icon_v2_bg_start">#06224D</color>
+    <color name="icon_v2_bg_end">#114D9C</color>
+    <color name="icon_v2_tile">#EEF4FF</color>
+    <color name="icon_v2_tile_shadow">#33000000</color>
+    <color name="icon_v2_mark">#0A2C6A</color>
+    <color name="icon_v2_mark_accent">#2AA3E6</color>
+</resources>

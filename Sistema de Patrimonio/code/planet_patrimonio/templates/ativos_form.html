@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% if ativo %}Editar{% else %}Novo{% endif %} Ativo - Sistema de Patrimônio Planet Internet</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/app-layout.css') }}" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/premium-screens.css') }}" rel="stylesheet" />
+  </head>
+  <body>
+    {% include '_mobile_topbar.html' %}
+    <div class="container-fluid">
+      <div class="row">
+        {% set active_page = 'ativos' %}
+        {% include '_sidebar.html' %}
+
+        <main class="col-md-9 ms-sm-auto col-lg-10 assets-shell">
+          <section class="saas-card p-4 mb-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between gap-3">
+              <div>
+                <h1 class="saas-page-title">{% if ativo %}Editar{% else %}Novo{% endif %} Ativo</h1>
+                <p class="saas-page-subtitle">Preencha as etapas para manter o inventário completo e pronto para relatórios.</p>
+              </div>
+              <a href="{{ url_for('ativos') }}" class="btn btn-outline-secondary align-self-start">
+                <i class="bi bi-arrow-left me-2"></i>Voltar
+              </a>
+            </div>
+          </section>
+
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+              </div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
+
+          <form method="POST" enctype="multipart/form-data" action="" class="saas-card p-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+
+            <ul class="nav nav-pills form-steps mb-4" id="assetSteps" role="tablist">
+              <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#step-basic" type="button">1. Dados</button></li>
+              <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#step-location" type="button">2. Localização</button></li>
+              <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#step-finance" type="button">3. Compra</button></li>
+              <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#step-photos" type="button">4. Fotos</button></li>
+              <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#step-confirm" type="button">5. Confirmar</button></li>
+            </ul>
+
+            <div class="tab-content">
+              <section class="tab-pane fade show active" id="step-basic">
+                <h5 class="section-title mb-3"><i class="bi bi-archive"></i>Dados básicos</h5>
+                <div class="row g-3">
+                  <div class="col-md-4">
+                    <label class="form-label fw-semibold" for="numero_patrimonio">Número de patrimônio</label>
+                    <input class="form-control" id="numero_patrimonio" name="numero_patrimonio" value="{{ ativo.numero_patrimonio if ativo else '' }}" placeholder="Automático se vazio" />
+                  </div>
+                  <div class="col-md-8">
+                    <label class="form-label fw-semibold" for="nome">Nome *</label>
+                    <input class="form-control" id="nome" name="nome" value="{{ ativo.nome if ativo else '' }}" required />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label fw-semibold" for="categoria_id">Categoria</label>
+                    <select class="form-select" id="categoria_id" name="categoria_id">
+                      <option value="">Selecione...</option>
+                      {% for categoria in categorias %}
+                      <option value="{{ categoria.id }}" {% if ativo and ativo.categoria_id == categoria.id %}selected{% endif %}>{{ categoria.nome }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label fw-semibold" for="marca">Marca</label>
+                    <input class="form-control" id="marca" name="marca" value="{{ ativo.marca if ativo else '' }}" />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label fw-semibold" for="modelo">Modelo</label>
+                    <input class="form-control" id="modelo" name="modelo" value="{{ ativo.modelo if ativo else '' }}" />
+                  </div>
+                </div>
+              </section>
+
+              <section class="tab-pane fade" id="step-location">
+                <h5 class="section-title mb-3"><i class="bi bi-geo-alt"></i>Localização e situação</h5>
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="setor_id">Setor</label>
+                    <select class="form-select" id="setor_id" name="setor_id">
+                      <option value="">Selecione...</option>
+                      {% for setor in setores %}
+                      <option value="{{ setor.id }}" {% if ativo and ativo.setor_id == setor.id %}selected{% endif %}>{{ setor.nome }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="status">Status</label>
+                    <select class="form-select" id="status" name="status">
+                      <option value="ativo" {% if ativo and ativo.status == 'ativo' %}selected{% endif %}>Ativo</option>
+                      <option value="em_reparo" {% if ativo and ativo.status == 'em_reparo' %}selected{% endif %}>Em Reparo</option>
+                      <option value="pendente_transferencia" {% if ativo and ativo.status == 'pendente_transferencia' %}selected{% endif %}>Pendente Transferência</option>
+                      <option value="baixado" {% if ativo and ativo.status == 'baixado' %}selected{% endif %}>Baixado</option>
+                      <option value="transferido" {% if ativo and ativo.status == 'transferido' %}selected{% endif %}>Transferido</option>
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label fw-semibold" for="observacoes">Observações</label>
+                    <textarea class="form-control" id="observacoes" name="observacoes" rows="4">{{ ativo.observacoes if ativo and ativo.observacoes else '' }}</textarea>
+                  </div>
+                </div>
+              </section>
+
+              <section class="tab-pane fade" id="step-finance">
+                <h5 class="section-title mb-3"><i class="bi bi-receipt"></i>Compra, garantia e vida útil</h5>
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="fornecedor">Fornecedor</label>
+                    <input class="form-control" id="fornecedor" name="fornecedor" value="{{ ativo.fornecedor if ativo and ativo.fornecedor else '' }}" />
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label fw-semibold" for="nota_fiscal">Nota fiscal</label>
+                    <input class="form-control" id="nota_fiscal" name="nota_fiscal" value="{{ ativo.nota_fiscal if ativo and ativo.nota_fiscal else '' }}" />
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label fw-semibold" for="valor_compra">Valor de compra</label>
+                    <input class="form-control" id="valor_compra" name="valor_compra" inputmode="decimal" value="{{ '%.2f'|format(ativo.valor_compra|float) if ativo and ativo.valor_compra is not none else '' }}" />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label fw-semibold" for="data_compra">Data da compra</label>
+                    <input type="date" class="form-control" id="data_compra" name="data_compra" value="{{ ativo.data_compra.isoformat() if ativo and ativo.data_compra else '' }}" />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label fw-semibold" for="garantia_ate">Garantia até</label>
+                    <input type="date" class="form-control" id="garantia_ate" name="garantia_ate" value="{{ ativo.garantia_ate.isoformat() if ativo and ativo.garantia_ate else '' }}" />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label fw-semibold" for="vida_util_meses">Vida útil estimada em meses</label>
+                    <input type="number" min="1" class="form-control" id="vida_util_meses" name="vida_util_meses" value="{{ ativo.vida_util_meses if ativo and ativo.vida_util_meses else '' }}" />
+                  </div>
+                </div>
+              </section>
+
+              <section class="tab-pane fade" id="step-photos">
+                <h5 class="section-title mb-3"><i class="bi bi-camera"></i>Fotos do ativo {% if not ativo %}(4 obrigatórias){% endif %}</h5>
+                <div class="row g-3">
+                  {% for i in range(1, 5) %}
+                  {% set img = (ativo.imagens|selectattr('ordem', 'equalto', i)|list|first) if ativo else None %}
+                  <div class="col-md-6 col-xl-3">
+                    <label class="upload-drop w-100">
+                      <span class="fw-semibold d-block mb-2">Imagem {{ i }}</span>
+                      <input type="file" class="form-control" id="imagem_{{ i }}" name="imagem_{{ i }}" accept="image/*" capture="environment" {% if not ativo %}required{% endif %} />
+                      {% if img %}
+                      <img class="upload-preview d-block" src="{{ url_for('static', filename=img.imagem_path) }}" alt="Imagem {{ i }}" />
+                      {% endif %}
+                    </label>
+                  </div>
+                  {% endfor %}
+                </div>
+              </section>
+
+              <section class="tab-pane fade" id="step-confirm">
+                <h5 class="section-title mb-3"><i class="bi bi-check2-circle"></i>Confirmar cadastro</h5>
+                <div class="alert alert-info mb-4">
+                  Revise os campos nas etapas anteriores. Ao salvar, o sistema registra histórico e auditoria automaticamente.
+                </div>
+                <button type="submit" class="btn btn-primary">
+                  <i class="bi bi-check-circle me-2"></i>{% if ativo %}Salvar alterações{% else %}Criar ativo{% endif %}
+                </button>
+                <a href="{{ url_for('ativos') }}" class="btn btn-outline-secondary ms-2">Cancelar</a>
+              </section>
+            </div>
+
+            <div class="d-flex justify-content-between gap-2 mt-4 border-top pt-3">
+              <button type="button" class="btn btn-outline-secondary step-prev"><i class="bi bi-arrow-left me-2"></i>Anterior</button>
+              <button type="button" class="btn btn-primary step-next">Próxima<i class="bi bi-arrow-right ms-2"></i></button>
+            </div>
+          </form>
+        </main>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script defer src="{{ url_for('static', filename='js/app-ui.js') }}"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        document.body.classList.add('page-loaded');
+        const buttons = Array.from(document.querySelectorAll('#assetSteps .nav-link'));
+        const prev = document.querySelector('.step-prev');
+        const next = document.querySelector('.step-next');
+        function index() { return buttons.findIndex((btn) => btn.classList.contains('active')); }
+        function go(delta) {
+          const target = Math.max(0, Math.min(buttons.length - 1, index() + delta));
+          bootstrap.Tab.getOrCreateInstance(buttons[target]).show();
+        }
+        prev.addEventListener('click', () => go(-1));
+        next.addEventListener('click', () => go(1));
+        buttons.forEach((btn) => btn.addEventListener('shown.bs.tab', function () {
+          const i = index();
+          prev.disabled = i === 0;
+          next.classList.toggle('d-none', i === buttons.length - 1);
+        }));
+        prev.disabled = true;
+      });
+    </script>
+  </body>
+</html>

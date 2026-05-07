@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Auditoria - Sistema de Patrimônio</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/app-layout.css') }}" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/premium-screens.css') }}" rel="stylesheet" />
+  </head>
+  <body>
+    <main class="container-fluid py-4">
+      <section class="saas-card p-4 mb-4">
+        <div class="d-flex flex-column flex-xl-row justify-content-between gap-3">
+          <div>
+            <h1 class="saas-page-title"><i class="bi bi-shield-lock me-2 text-primary"></i>Trilha de Auditoria</h1>
+            <p class="saas-page-subtitle">Monitore ações críticas, alterações e registros operacionais do sistema.</p>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-success" href="{{ url_for('admin_bp.auditoria', usuario_id=usuario_id, tabela=tabela, acao=acao, data_inicio=data_inicio, data_fim=data_fim, export='csv') }}">
+              <i class="bi bi-filetype-csv me-2"></i>CSV
+            </a>
+            <a class="btn btn-outline-dark" href="{{ url_for('admin_bp.auditoria', usuario_id=usuario_id, tabela=tabela, acao=acao, data_inicio=data_inicio, data_fim=data_fim, export='json') }}">
+              <i class="bi bi-braces me-2"></i>JSON
+            </a>
+            <a class="btn btn-outline-secondary" href="{{ url_for('dashboard') }}">
+              <i class="bi bi-arrow-left me-2"></i>Dashboard
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="saas-card p-4 mb-4">
+        <form class="row g-3 align-items-end" method="GET" action="{{ url_for('admin_bp.auditoria') }}">
+          <div class="col-12 col-md-3">
+            <label class="form-label fw-semibold">Usuário</label>
+            <select name="usuario_id" class="form-select">
+              <option value="">Todos</option>
+              {% for u in usuarios %}
+              <option value="{{ u.id }}" {% if usuario_id and usuario_id|int == u.id %}selected{% endif %}>{{ u.username }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label fw-semibold">Tabela</label>
+            <select name="tabela" class="form-select">
+              <option value="">Todas</option>
+              {% for t in tabelas %}
+              <option value="{{ t }}" {% if tabela == t %}selected{% endif %}>{{ t }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label fw-semibold">Ação</label>
+            <select name="acao" class="form-select">
+              <option value="">Todas</option>
+              {% for a in acoes %}
+              <option value="{{ a }}" {% if acao == a %}selected{% endif %}>{{ a }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label fw-semibold">Início</label>
+            <input type="date" class="form-control" name="data_inicio" value="{{ data_inicio }}" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label fw-semibold">Fim</label>
+            <input type="date" class="form-control" name="data_fim" value="{{ data_fim }}" />
+          </div>
+          <div class="col-12 col-md-1 d-grid">
+            <button class="btn btn-primary"><i class="bi bi-funnel"></i></button>
+          </div>
+        </form>
+      </section>
+
+      <section class="saas-card">
+        <div class="table-responsive" style="max-height: 72vh;">
+          <table class="table modern-table align-middle">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Usuário</th>
+                <th>Ação</th>
+                <th>Tabela</th>
+                <th>Registro</th>
+                <th>IP</th>
+                <th>Dados</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for l in logs %}
+              <tr>
+                <td class="text-muted">{{ l.data_hora.strftime('%d/%m/%Y %H:%M:%S') if l.data_hora else '-' }}</td>
+                <td><span class="soft-badge info">{{ l.usuario.username if l.usuario else '-' }}</span></td>
+                <td><span class="soft-badge neutral">{{ l.acao }}</span></td>
+                <td>{{ l.tabela }}</td>
+                <td>{{ l.registro_id }}</td>
+                <td class="text-muted">{{ l.ip or '-' }}</td>
+                <td style="min-width: 320px;">
+                  <details>
+                    <summary class="fw-semibold text-primary">Ver dados</summary>
+                    <div class="small mt-2"><strong>Antes:</strong> {{ l.dados_anteriores or '-' }}</div>
+                    <div class="small"><strong>Depois:</strong> {{ l.dados_novos or '-' }}</div>
+                  </details>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="7"><div class="empty-state-panel"><i class="bi bi-inbox fs-1 d-block mb-2"></i>Sem registros.</div></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+    <script defer src="{{ url_for('static', filename='js/app-ui.js') }}"></script>
+  </body>
+</html>

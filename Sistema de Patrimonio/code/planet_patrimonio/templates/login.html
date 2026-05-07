@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login - Sistema de Patrimônio Planet Internet</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+      rel="stylesheet"
+    />
+    <link href="{{ url_for('static', filename='css/auth.css') }}" rel="stylesheet" />
+  </head>
+  <body class="auth-page">
+    <main class="auth-shell">
+      <section class="auth-card" aria-labelledby="login-title">
+        <header class="auth-header">
+          <span class="auth-icon"><i class="bi bi-globe-americas"></i></span>
+          <h1 id="login-title" class="auth-title">Patrimônio Planet</h1>
+          <p class="auth-subtitle">Sistema de Patrimônio Internet</p>
+        </header>
+
+        <div class="auth-body">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                  {{ message }}
+                  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
+
+          <form method="POST" action="{{ url_for('login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+
+            <div class="mb-3">
+              <label for="username" class="form-label">
+                <i class="bi bi-person-fill me-1"></i>Nome de Usuário
+              </label>
+              <input
+                type="text"
+                class="form-control"
+                id="username"
+                name="username"
+                placeholder="Digite seu usuário"
+                required
+                autofocus
+              />
+            </div>
+
+            <div class="mb-3">
+              <label for="password" class="form-label">
+                <i class="bi bi-key-fill me-1"></i>Senha
+              </label>
+              <div class="input-group">
+                <input
+                  type="password"
+                  class="form-control"
+                  id="password"
+                  name="password"
+                  placeholder="Digite sua senha"
+                  required
+                />
+                <button
+                  class="btn btn-outline-secondary toggle-password"
+                  type="button"
+                  data-target="password"
+                  aria-label="Mostrar senha"
+                  aria-pressed="false"
+                >
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="mb-3 form-check">
+              <input type="checkbox" class="form-check-input" id="remember_me" name="remember_me" />
+              <label class="form-check-label" for="remember_me">
+                <i class="bi bi-clock-history me-1"></i>Mantenha-me conectado
+              </label>
+            </div>
+
+            <div class="d-grid">
+              <button type="submit" class="btn btn-primary btn-lg">
+                <i class="bi bi-box-arrow-in-right me-2"></i>Entrar
+              </button>
+            </div>
+          </form>
+
+          <div class="text-center mt-3">
+            <a href="{{ url_for('esqueceu_senha') }}" class="text-decoration-none">
+              <i class="bi bi-question-circle me-1"></i>Esqueceu a senha?
+            </a>
+          </div>
+
+          <div class="text-center mt-4 auth-footer">
+            Sistema de Patrimônio Planet Internet &copy; 2026
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      document.querySelectorAll('.toggle-password').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const input = document.getElementById(btn.dataset.target);
+          if (!input) return;
+          const showing = input.type === 'text';
+          input.type = showing ? 'password' : 'text';
+          btn.setAttribute('aria-pressed', String(!showing));
+          btn.setAttribute('aria-label', showing ? 'Mostrar senha' : 'Ocultar senha');
+          const icon = btn.querySelector('i');
+          if (icon) icon.className = showing ? 'bi bi-eye' : 'bi bi-eye-slash';
+        });
+      });
+    </script>
+  </body>
+</html>
