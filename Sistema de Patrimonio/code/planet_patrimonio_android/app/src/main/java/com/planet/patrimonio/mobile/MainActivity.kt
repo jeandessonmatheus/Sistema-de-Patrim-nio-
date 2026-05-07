@@ -165,8 +165,10 @@ class MainActivity : AppCompatActivity() {
         if (trimmed.contains("SEU_DOMINIO", ignoreCase = true)) return null
         val normalized = if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true)) {
             trimmed
-        } else {
+        } else if (BuildConfig.DEBUG) {
             "http://$trimmed"
+        } else {
+            "https://$trimmed"
         }
         val parsed = Uri.parse(normalized)
         val host = parsed.host?.lowercase() ?: return null
@@ -174,7 +176,8 @@ class MainActivity : AppCompatActivity() {
         if (isLoopbackHost(host)) return null
 
         val sourceScheme = (parsed.scheme ?: "http").lowercase()
-        val forceHttp = sourceScheme == "https" && (isLoopbackHost(host) || isPrivateIpv4Host(host))
+        if (!BuildConfig.DEBUG && sourceScheme != "https") return null
+        val forceHttp = BuildConfig.DEBUG && sourceScheme == "https" && (isLoopbackHost(host) || isPrivateIpv4Host(host))
         val scheme = if (forceHttp) "http" else sourceScheme
         val portPart = if (parsed.port != -1) ":${parsed.port}" else ""
         val pathPart = parsed.encodedPath?.takeIf { it.isNotBlank() && it != "/" }.orEmpty()
@@ -662,6 +665,7 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_OPEN_URL = "extra_open_url"
         private const val APP_PREFS = "app_config"
         private const val KEY_APP_URL_OVERRIDE = "app_url_override"
-        private const val DEFAULT_URL = "http://192.168.11.9:5000"
+        private val DEFAULT_URL: String
+            get() = if (BuildConfig.DEBUG) "http://192.168.11.9:5000" else BuildConfig.APP_URL_DEVICE
     }
 }

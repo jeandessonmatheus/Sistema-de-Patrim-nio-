@@ -57,6 +57,7 @@ Também existe um app Android separado. Ele abre o sistema web em uma WebView e 
 - Flask-SQLAlchemy
 - Flask-Migrate
 - SQLite
+- PostgreSQL em produção quando houver maior volume
 - Bootstrap 5
 - Bootstrap Icons
 - Chart.js
@@ -68,10 +69,12 @@ Também existe um app Android separado. Ele abre o sistema web em uma WebView e 
 
 ```text
 planet_patrimonio/
-├── app.py                 # Aplicação Flask principal e rotas web
+├── app.py                 # Aplicação Flask principal e rotas web restantes
 ├── models.py              # Tabelas do banco de dados
+├── production.py          # HTTPS, proxy reverso e ajustes de produção
 ├── api_blueprint.py       # API REST usada pelo app mobile
 ├── admin_blueprint.py     # Tela de auditoria
+├── routes/                # Rotas extraídas de operação e relatórios
 ├── services.py            # Regras auxiliares do patrimônio
 ├── alerts_service.py      # Regras dos alertas operacionais
 ├── audit.py               # Registro automático de auditoria
@@ -81,6 +84,7 @@ planet_patrimonio/
 ├── static/js/             # Scripts da interface
 ├── tests/                 # Testes automatizados
 ├── scripts/               # Backup, restore e smoke test
+├── docs/DEPLOY.md         # Guia de implantação com HTTPS
 ├── .env.example           # Exemplo de configuração
 ├── requirements.txt       # Dependências Python
 └── wsgi.py                # Entrada para servidor de produção
@@ -124,7 +128,7 @@ Edite o `.env` e configure pelo menos:
 ```env
 SECRET_KEY=uma_chave_grande_e_segura
 ADMIN_USERNAME=admin
-ADMIN_PASSWORD=uma_senha_segura
+ADMIN_PASSWORD=uma_senha_longa_unica_com_simbolos
 ADMIN_EMAIL=admin@seudominio.com
 ```
 
@@ -149,7 +153,19 @@ python -m pytest -q
 Resultado esperado:
 
 ```text
-17 passed
+18 passed
+```
+
+Antes de cada entrega, rode:
+
+```powershell
+.\scripts\pre_delivery.ps1
+```
+
+Para validar apenas o backend:
+
+```powershell
+.\scripts\pre_delivery.ps1 -SkipAndroid
 ```
 
 ## Principais telas
@@ -202,10 +218,49 @@ Para produção, use:
 - `FLASK_ENV=production`
 - `FLASK_DEBUG=0`
 - `SESSION_COOKIE_SECURE=1`
-- HTTPS obrigatório
+- `APP_BASE_URL=https://seu-dominio`
+- `FORCE_HTTPS=1`
+- `TRUST_PROXY_HEADERS=1` quando usar Nginx/Apache/Proxy
+- HTTPS obrigatório no proxy reverso
 - `SECRET_KEY` forte
-- senha inicial de admin forte
+- usuário admin inicial somente por `.env`
+- senha inicial de admin forte, longa e não previsível
 - backup automático do banco
+
+O bootstrap do admin recusa senhas fracas ou previsíveis. Não existe criação automática com senha padrão.
+
+## Produção e implantação
+
+O guia completo está em `docs/DEPLOY.md`. Ele cobre:
+
+- Gunicorn + Nginx.
+- Certificado HTTPS com Certbot.
+- variáveis `.env` de produção.
+- `APP_BASE_URL`, `FORCE_HTTPS` e cookies seguros.
+- uso de PostgreSQL quando SQLite deixar de ser suficiente.
+- backup automático por tarefa agendada ou cron.
+
+Exemplo de `DATABASE_URL` para PostgreSQL:
+
+```env
+DATABASE_URL=postgresql+psycopg://usuario:senha@localhost:5432/planet_patrimonio
+```
+
+## Backup
+
+Backup manual no Windows:
+
+```powershell
+.\scripts\backup_db.ps1
+```
+
+Agendamento diário no Windows:
+
+```powershell
+.\scripts\install_backup_task.ps1 -Time "02:00" -RetentionDays 14
+```
+
+No Linux, use `scripts/backup_db.sh` no cron. O backup detecta SQLite ou PostgreSQL pela `DATABASE_URL`.
 
 ## Aplicativo Android
 
@@ -227,7 +282,13 @@ Ele usa:
 
 Para usar em produção, configure `APP_URL_RELEASE` com um domínio HTTPS real.
 
-## Observação importante
+## O que foi ajustado nesta entrega
 
-O sistema está funcional e os testes do backend passaram, mas para entrega profissional vale revisar configurações de produção, documentação operacional, HTTPS, backup automático e instalação em servidor real.
-
+- Produção documentada com HTTPS, Nginx, Gunicorn e Certbot em `docs/DEPLOY.md`.
+- `production.py` adicionado para proxy reverso, `APP_BASE_URL` e redirecionamento HTTPS opcional.
+- `APP_URL_RELEASE` do Android corrigido para HTTPS e release bloqueando cleartext/HTTP.
+- Backup automatizado para SQLite e PostgreSQL, com retenção e tarefa agendada.
+- Suporte de dependência para PostgreSQL via `psycopg`.
+- Rotas de operação e relatórios extraídas de `app.py` para `routes/ops.py` e `routes/reports.py`.
+- Bootstrap do usuário admin inicial restrito ao `.env` e com recusa de senha fraca.
+- CI no GitHub Actions e script `scripts/pre_delivery.ps1` para rodar testes antes da entrega.

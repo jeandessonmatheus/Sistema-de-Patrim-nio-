@@ -14,6 +14,7 @@ Projeto Android separado para acessar o sistema de patrimonio existente sem alte
 - Listas nativas de Ativos e OS (paginação e filtros)
 - Telas nativas de detalhes de Ativo e OS (resumo, histórico/checklist, anexos, laudo)
 - Estados de UX: carregando, vazio, erro com retry
+- Release configurado para HTTPS obrigatório, sem cleartext/HTTP
 
 ## Como rodar
 
@@ -38,6 +39,7 @@ Arquivo: `code/planet_patrimonio_android/gradle.properties`
 - `APP_URL_RELEASE=https://SEU_DOMINIO/login`
 
 Para testes locais em celular físico, use build `debug`. Build `release` deve apontar para domínio HTTPS válido.
+O Gradle falha o build se `APP_URL_RELEASE` começar com `http://`.
 
 ## APK
 

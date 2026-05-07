@@ -1,10 +1,15 @@
+import org.gradle.api.GradleException
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
 val appUrlDebug = providers.gradleProperty("APP_URL_DEBUG").orElse("http://192.168.11.9:5000")
-val appUrlRelease = providers.gradleProperty("APP_URL_RELEASE").orElse(appUrlDebug)
+val appUrlRelease = providers.gradleProperty("APP_URL_RELEASE").orElse("https://patrimonio.seudominio.com")
+if (!appUrlRelease.get().startsWith("https://", ignoreCase = true)) {
+    throw GradleException("APP_URL_RELEASE deve usar HTTPS em builds de produção.")
+}
 
 android {
     namespace = "com.planet.patrimonio.mobile"
@@ -29,7 +34,7 @@ android {
         }
         release {
             isMinifyEnabled = false
-            manifestPlaceholders["usesCleartextTraffic"] = "true"
+            manifestPlaceholders["usesCleartextTraffic"] = "false"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

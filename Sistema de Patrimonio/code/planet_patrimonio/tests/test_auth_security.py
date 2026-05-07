@@ -139,3 +139,11 @@ def test_web_rate_limit_for_password_recovery(monkeypatch):
         assert first.status_code == 302
         assert second.status_code == 302
         assert third.status_code == 429
+
+
+def test_initial_admin_password_policy_rejects_weak_passwords():
+    errors = app_module.validate_initial_admin_credentials('admin', 'admin123')
+    assert errors
+
+    strong_errors = app_module.validate_initial_admin_credentials('admin', 'UmValor!Seguro#7391')
+    assert strong_errors == []

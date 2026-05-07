@@ -44,6 +44,9 @@ from alerts_service import (
 )
 from admin_blueprint import admin_bp
 from observability import RequestMetrics
+from production import configure_production
+from routes.ops import register_ops_routes
+from routes.reports import register_report_routes
 import audit
 
 # Carrega variáveis de ambiente de um .env local (quando existir).
@@ -55,6 +58,7 @@ ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 LOGIN_ATTEMPT_WINDOW_MINUTES = int(os.getenv('LOGIN_ATTEMPT_WINDOW_MINUTES', '15'))
 LOGIN_ATTEMPT_MAX_TRIES = int(os.getenv('LOGIN_ATTEMPT_MAX_TRIES', '5'))
 PASSWORD_MIN_LEN = int(os.getenv('PASSWORD_MIN_LEN', '8'))
+ADMIN_PASSWORD_MIN_LEN = int(os.getenv('ADMIN_PASSWORD_MIN_LEN', '12'))
 PENDING_OS_STATUSES = ['aberta', 'em_andamento', 'aguardando_peca']
 REQUEST_METRICS = RequestMetrics()
 _ALERT_LOCK = threading.Lock()
@@ -93,7 +97,9 @@ app.config['DEBUG'] = os.getenv('FLASK_DEBUG', '0') == '1' and app.config['ENV']
 app.config['PREFERRED_URL_SCHEME'] = 'https' if app.config['ENV'] == 'production' else 'http'
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = os.getenv('SESSION_COOKIE_SAMESITE', 'Lax')
-app.config['SESSION_COOKIE_SECURE'] = os.getenv('SESSION_COOKIE_SECURE', '0') == '1'
+secure_cookie_default = '1' if os.getenv('FORCE_HTTPS', '0') == '1' else '0'
+app.config['SESSION_COOKIE_SECURE'] = os.getenv('SESSION_COOKIE_SECURE', secure_cookie_default) == '1'
+configure_production(app)
 
 # Criar pasta de uploads se não existir
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -148,6 +154,30 @@ def validate_password_policy(password: str):
     if password.isalpha() or password.isdigit():
         return 'Senha deve conter letras e números.'
     return None
+
+
+def validate_initial_admin_credentials(username: str, password: str):
+    """Recusa bootstrap inicial com senha previsível ou curta demais."""
+    errors = []
+    normalized_password = (password or '').strip().lower()
+    normalized_username = (username or '').strip().lower()
+    weak_terms = ['admin', 'senha', 'password', '123456', 'qwerty', 'planet', 'patrimonio', '2024', '2025', '2026']
+
+    if not normalized_username:
+        errors.append('ADMIN_USERNAME é obrigatório.')
+    if not password or len(password) < ADMIN_PASSWORD_MIN_LEN:
+        errors.append(f'ADMIN_PASSWORD deve ter no mínimo {ADMIN_PASSWORD_MIN_LEN} caracteres.')
+    if password and (password.isalpha() or password.isdigit()):
+        errors.append('ADMIN_PASSWORD deve misturar letras, números e símbolos.')
+    if normalized_username and normalized_username in normalized_password:
+        errors.append('ADMIN_PASSWORD não pode conter o nome do usuário.')
+    if any(term in normalized_password for term in weak_terms):
+        errors.append('ADMIN_PASSWORD contém termos previsíveis.')
+    return errors
+
+
+def _database_is_sqlite():
+    return app.config['SQLALCHEMY_DATABASE_URI'].split(':', 1)[0].lower() == 'sqlite'
 
 
 def parse_optional_date(value):
@@ -867,7 +897,20 @@ def _home_endpoint_for_user(user):
     if not user:
         return 'login'
     if user.has_permission('acessar_dashboard'):
-    return 'dashboard'
+        return 'dashboard'
+    if user.has_permission('acessar_ativos'):
+        return 'ativos'
+    if user.has_permission('acessar_transferencias'):
+        return 'transferencias'
+    if user.has_permission('acessar_ordens_servico'):
+        return 'ordens_servico'
+    if user.has_permission('acessar_setores') and user.has_permission('gerenciar_setores'):
+        return 'setores'
+    if user.has_permission('acessar_usuarios') and user.has_permission('gerenciar_usuarios'):
+        return 'usuarios'
+    if user.has_permission('acessar_historico_usuarios') and user.has_permission('gerenciar_usuarios'):
+        return 'historico_usuarios'
+    return 'logout'
 
 
 def _format_money(value):
@@ -985,59 +1028,61 @@ def init_db():
     with app.app_context():
         db.create_all()
         # Migração leve para manter compatibilidade com bases SQLite antigas.
-        try:
-            user_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info('user')")).fetchall()]
-            if 'ativo' not in user_cols:
-                db.session.execute(text("ALTER TABLE user ADD COLUMN ativo BOOLEAN DEFAULT 1"))
-            if 'desativado_em' not in user_cols:
-                db.session.execute(text('ALTER TABLE user ADD COLUMN desativado_em DATETIME'))
-            if 'motivo_desativacao' not in user_cols:
-                db.session.execute(text('ALTER TABLE user ADD COLUMN motivo_desativacao VARCHAR(255)'))
-            if 'excluido' not in user_cols:
-                db.session.execute(text("ALTER TABLE user ADD COLUMN excluido BOOLEAN DEFAULT 0"))
-            if 'excluido_em' not in user_cols:
-                db.session.execute(text('ALTER TABLE user ADD COLUMN excluido_em DATETIME'))
-            db.session.execute(text("UPDATE user SET ativo = 1 WHERE ativo IS NULL"))
-            db.session.execute(text("UPDATE user SET excluido = 0 WHERE excluido IS NULL"))
+        # Em PostgreSQL, use Flask-Migrate/Alembic para evoluir schema.
+        if _database_is_sqlite():
+            try:
+                user_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info('user')")).fetchall()]
+                if 'ativo' not in user_cols:
+                    db.session.execute(text("ALTER TABLE user ADD COLUMN ativo BOOLEAN DEFAULT 1"))
+                if 'desativado_em' not in user_cols:
+                    db.session.execute(text('ALTER TABLE user ADD COLUMN desativado_em DATETIME'))
+                if 'motivo_desativacao' not in user_cols:
+                    db.session.execute(text('ALTER TABLE user ADD COLUMN motivo_desativacao VARCHAR(255)'))
+                if 'excluido' not in user_cols:
+                    db.session.execute(text("ALTER TABLE user ADD COLUMN excluido BOOLEAN DEFAULT 0"))
+                if 'excluido_em' not in user_cols:
+                    db.session.execute(text('ALTER TABLE user ADD COLUMN excluido_em DATETIME'))
+                db.session.execute(text("UPDATE user SET ativo = 1 WHERE ativo IS NULL"))
+                db.session.execute(text("UPDATE user SET excluido = 0 WHERE excluido IS NULL"))
 
-            setor_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info('setor')")).fetchall()]
-            if 'responsavel_id' not in setor_cols:
-                db.session.execute(text('ALTER TABLE setor ADD COLUMN responsavel_id INTEGER'))
-            db.session.execute(text(
-                'CREATE TABLE IF NOT EXISTS setor_responsaveis ('
-                'setor_id INTEGER NOT NULL, '
-                'user_id INTEGER NOT NULL, '
-                'PRIMARY KEY (setor_id, user_id), '
-                'FOREIGN KEY(setor_id) REFERENCES setor(id), '
-                'FOREIGN KEY(user_id) REFERENCES user(id)'
-                ')'
-            ))
-            db.session.execute(text(
-                'INSERT OR IGNORE INTO setor_responsaveis (setor_id, user_id) '
-                'SELECT id, responsavel_id FROM setor WHERE responsavel_id IS NOT NULL'
-            ))
+                setor_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info('setor')")).fetchall()]
+                if 'responsavel_id' not in setor_cols:
+                    db.session.execute(text('ALTER TABLE setor ADD COLUMN responsavel_id INTEGER'))
+                db.session.execute(text(
+                    'CREATE TABLE IF NOT EXISTS setor_responsaveis ('
+                    'setor_id INTEGER NOT NULL, '
+                    'user_id INTEGER NOT NULL, '
+                    'PRIMARY KEY (setor_id, user_id), '
+                    'FOREIGN KEY(setor_id) REFERENCES setor(id), '
+                    'FOREIGN KEY(user_id) REFERENCES user(id)'
+                    ')'
+                ))
+                db.session.execute(text(
+                    'INSERT OR IGNORE INTO setor_responsaveis (setor_id, user_id) '
+                    'SELECT id, responsavel_id FROM setor WHERE responsavel_id IS NOT NULL'
+                ))
 
-            transferencia_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info('ativo_transferencia')")).fetchall()]
-            if 'status' not in transferencia_cols:
-                db.session.execute(text("ALTER TABLE ativo_transferencia ADD COLUMN status VARCHAR(30) DEFAULT 'solicitada'"))
-            if 'aprovado_por_id' not in transferencia_cols:
-                db.session.execute(text('ALTER TABLE ativo_transferencia ADD COLUMN aprovado_por_id INTEGER'))
-            if 'aprovado_em' not in transferencia_cols:
-                db.session.execute(text('ALTER TABLE ativo_transferencia ADD COLUMN aprovado_em DATETIME'))
-            if 'rejeicao_motivo' not in transferencia_cols:
-                db.session.execute(text('ALTER TABLE ativo_transferencia ADD COLUMN rejeicao_motivo TEXT'))
-            if 'foto_origem_path' not in transferencia_cols:
-                db.session.execute(text('ALTER TABLE ativo_transferencia ADD COLUMN foto_origem_path VARCHAR(255)'))
-            db.session.execute(text("UPDATE ativo_transferencia SET status = 'aceita' WHERE status IS NULL OR status = ''"))
+                transferencia_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info('ativo_transferencia')")).fetchall()]
+                if 'status' not in transferencia_cols:
+                    db.session.execute(text("ALTER TABLE ativo_transferencia ADD COLUMN status VARCHAR(30) DEFAULT 'solicitada'"))
+                if 'aprovado_por_id' not in transferencia_cols:
+                    db.session.execute(text('ALTER TABLE ativo_transferencia ADD COLUMN aprovado_por_id INTEGER'))
+                if 'aprovado_em' not in transferencia_cols:
+                    db.session.execute(text('ALTER TABLE ativo_transferencia ADD COLUMN aprovado_em DATETIME'))
+                if 'rejeicao_motivo' not in transferencia_cols:
+                    db.session.execute(text('ALTER TABLE ativo_transferencia ADD COLUMN rejeicao_motivo TEXT'))
+                if 'foto_origem_path' not in transferencia_cols:
+                    db.session.execute(text('ALTER TABLE ativo_transferencia ADD COLUMN foto_origem_path VARCHAR(255)'))
+                db.session.execute(text("UPDATE ativo_transferencia SET status = 'aceita' WHERE status IS NULL OR status = ''"))
 
-            ativo_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info('ativo')")).fetchall()]
-            for col_name, col_type in ASSET_EXTRA_COLUMNS.items():
-                if col_name not in ativo_cols:
-                    db.session.execute(text(f'ALTER TABLE ativo ADD COLUMN {col_name} {col_type}'))
+                ativo_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info('ativo')")).fetchall()]
+                for col_name, col_type in ASSET_EXTRA_COLUMNS.items():
+                    if col_name not in ativo_cols:
+                        db.session.execute(text(f'ALTER TABLE ativo ADD COLUMN {col_name} {col_type}'))
 
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
         
         # Criar permissões obrigatórias do sistema
         permissions_data = [
@@ -1148,8 +1193,21 @@ def init_db():
         admin_password = os.getenv('ADMIN_PASSWORD', '').strip()
 
         if admin_username and admin_password:
+            existing_admin = User.query.filter_by(username=admin_username).first()
+            admin_errors = [] if existing_admin else validate_initial_admin_credentials(admin_username, admin_password)
+            if existing_admin:
+                pass
+            elif admin_errors:
+                request_logger.warning(json.dumps({
+                    'event': 'initial_admin_rejected',
+                    'username': admin_username,
+                    'errors': admin_errors
+                }, ensure_ascii=False))
+                print('ADMIN inicial não foi criado: senha recusada pela política de segurança.')
+                for error in admin_errors:
+                    print(f'- {error}')
             # Criar admin via variáveis de ambiente (recomendado)
-            if not User.query.filter_by(username=admin_username).first():
+            else:
                 admin = User(
                     username=admin_username,
                     email=os.getenv('ADMIN_EMAIL', f'{admin_username}@planetpatrimonio.com')
@@ -1175,136 +1233,18 @@ if os.getenv('AUTO_INIT_DB', '1') == '1':
     except Exception as exc:
         request_logger.warning(json.dumps({'event': 'init_db_failed', 'error': str(exc)}))
 
-# Rotas
-@app.route('/healthz')
-def healthz():
-    """Healthcheck operacional para monitoração externa."""
-    db_ok = True
-    try:
-        db.session.execute(text('SELECT 1'))
-    except Exception:
-        db_ok = False
-    status = 200 if db_ok else 503
-    return jsonify({
-        'status': 'ok' if db_ok else 'degraded',
-        'service': 'planet_patrimonio',
-        'time': utcnow().isoformat(),
-        'db_ok': db_ok
-    }), status
-
-
-@app.route('/ops/metrics')
-@login_required
-def ops_metrics():
-    """Métricas básicas em JSON para operação."""
-    if not (current_user.has_role('super_admin') or current_user.has_role('admin')):
-        abort(403)
-    snapshot = REQUEST_METRICS.snapshot()
-    return jsonify({
-        'status': 'ok',
-        'metrics': snapshot,
-        'generated_at': utcnow().isoformat()
-    })
-
-
-@app.route('/relatorios/ativos.pdf')
-@login_required
-@permission_required('acessar_ativos')
-def relatorio_ativos_pdf():
-    ativos_rel = _apply_ativo_scope(Ativo.query.filter(Ativo.excluido == False)).order_by(Ativo.numero_patrimonio).all()
-    rows = [[
-        a.numero_patrimonio,
-        a.nome,
-        a.categoria.nome if a.categoria else '-',
-        a.setor.nome if a.setor else '-',
-        a.status,
-        a.fornecedor or '-',
-        a.nota_fiscal or '-',
-        _format_money(a.valor_compra),
-        _format_money(a.valor_atual_estimado),
-        f'{a.depreciacao_percentual}%'
-    ] for a in ativos_rel]
-    return _pdf_table_report(
-        'Relatório de Ativos',
-        ['Patrimônio', 'Nome', 'Categoria', 'Setor', 'Status', 'Fornecedor', 'NF', 'Compra', 'Valor atual', 'Deprec.'],
-        rows,
-        'relatorio_ativos.pdf'
-    )
-
-
-@app.route('/relatorios/inventario.pdf')
-@login_required
-@permission_required('acessar_ativos')
-def relatorio_inventario_pdf():
-    ativos_rel = _apply_ativo_scope(Ativo.query.filter(Ativo.excluido == False)).order_by(Ativo.setor_id, Ativo.numero_patrimonio).all()
-    rows = [[
-        a.setor.nome if a.setor else 'Sem setor',
-        a.numero_patrimonio,
-        a.nome,
-        a.status,
-        _date_br(a.data_compra),
-        _date_br(a.garantia_ate),
-        str(a.vida_util_meses or '-'),
-        f'{a.depreciacao_percentual}%'
-    ] for a in ativos_rel]
-    return _pdf_table_report(
-        'Inventário Patrimonial',
-        ['Setor', 'Patrimônio', 'Nome', 'Status', 'Compra', 'Garantia até', 'Vida útil meses', 'Deprec.'],
-        rows,
-        'inventario_patrimonial.pdf'
-    )
-
-
-@app.route('/relatorios/ordens-servico.pdf')
-@login_required
-@permission_required('acessar_ordens_servico')
-def relatorio_ordens_pdf():
-    ordens_rel = _apply_os_scope(OrdemServico.query).order_by(OrdemServico.data_abertura.desc()).limit(1000).all()
-    rows = [[
-        o.numero_os,
-        o.ativo.numero_patrimonio if o.ativo else '-',
-        o.ativo.nome if o.ativo else '-',
-        o.prioridade,
-        o.status,
-        o.tecnico.username if o.tecnico else '-',
-        _datetime_br(o.data_abertura),
-        _datetime_br(o.data_fechamento),
-        'Sim' if o.atrasada else 'Não'
-    ] for o in ordens_rel]
-    return _pdf_table_report(
-        'Relatório de Ordens de Serviço',
-        ['OS', 'Patrimônio', 'Ativo', 'Prioridade', 'Status', 'Técnico', 'Abertura', 'Fechamento', 'Atrasada'],
-        rows,
-        'relatorio_ordens_servico.pdf'
-    )
-
-
-@app.route('/relatorios/transferencias.pdf')
-@login_required
-@permission_required('acessar_transferencias')
-def relatorio_transferencias_pdf():
-    query = AtivoTransferencia.query
-    if not _is_global_asset_viewer():
-        query = query.join(Setor, AtivoTransferencia.setor_destino_id == Setor.id).filter(
-            or_(Setor.responsavel_id == current_user.id, Setor.responsaveis.any(User.id == current_user.id))
-        )
-    transferencias_rel = query.order_by(AtivoTransferencia.created_at.desc()).limit(1000).all()
-    rows = [[
-        t.ativo.numero_patrimonio if t.ativo else '-',
-        t.ativo.nome if t.ativo else '-',
-        t.setor_origem.nome if t.setor_origem else '-',
-        t.setor_destino.nome if t.setor_destino else '-',
-        t.status,
-        t.usuario.username if t.usuario else '-',
-        _datetime_br(t.created_at),
-        _datetime_br(t.aprovado_em)
-    ] for t in transferencias_rel]
-    return _pdf_table_report(
-        'Relatório de Transferências',
-        ['Patrimônio', 'Ativo', 'Origem', 'Destino', 'Status', 'Solicitante', 'Solicitada em', 'Decidida em'],
-        rows,
-        'relatorio_transferencias.pdf'
-    )
+# Rotas extraídas para manter o app.py menor e mais fácil de manter.
+register_ops_routes(app, db=db, request_metrics=REQUEST_METRICS, utcnow=utcnow)
+register_report_routes(
+    app,
+    apply_ativo_scope=_apply_ativo_scope,
+    apply_os_scope=_apply_os_scope,
+    is_global_asset_viewer=_is_global_asset_viewer,
+    format_money=_format_money,
+    date_br=_date_br,
+    datetime_br=_datetime_br,
+    pdf_table_report=_pdf_table_report
+)
 
 
 @app.route('/busca-global')
