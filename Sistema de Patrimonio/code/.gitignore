@@ -15,6 +15,8 @@ planet_patrimonio/instance/
 *.db
 *.sqlite
 *.sqlite3
+*.log
+cookies.txt
 
 # Uploads gerados em runtime
 planet_patrimonio/static/uploads/
@@ -23,6 +25,7 @@ planet_patrimonio/static/uploads/
 android-sdk/
 gradle-*/
 *.zip
+planet_patrimonio_android/local.properties
 planet_patrimonio_android/.gradle/
 planet_patrimonio_android/app/build/
 planet_patrimonio_android/build/

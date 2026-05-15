@@ -1,0 +1,35 @@
+# Python / Flask
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.env
+*.env
+!*.env.example
+
+# Runtime data
+instance/
+**/instance/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+cookies.txt
+**/static/uploads/
+
+# Android / Gradle
+android-sdk/
+**/android-sdk/
+.gradle/
+**/.gradle/
+**/build/
+local.properties
+**/local.properties
+gradle-*/
+*.zip
+
+# IDE
+.idea/
+*.iml
+.vscode/
